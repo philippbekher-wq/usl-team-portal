@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 33% 97%;
+    --foreground: 215 55% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 55% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 55% 13%;
+
+    --primary: 215 68% 14%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 214 62% 34%;
+
+    --secondary: 214 35% 94%;
+    --secondary-foreground: 215 55% 13%;
+
+    --muted: 214 25% 95%;
+    --muted-foreground: 215 16% 46%;
+
+    --accent: 168 76% 38%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --confidential: 0 72% 48%;
+    --confidential-soft: 0 85% 96%;
+    /* Watermark stroke opacity. Tuned against the reference screenshot. */
+    --watermark-opacity: 0.08;
+
+    --border: 214 24% 89%;
+    --input: 214 24% 89%;
+    --ring: 168 76% 38%;
+
+    --chart-grid: 214 24% 91%;
+
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
+    --gradient-subtle: linear-gradient(180deg, hsl(0 0% 100%), hsl(216 33% 98%));
+    --gradient-accent: linear-gradient(90deg, hsl(var(--accent)), hsl(168 70% 48%));
+
+    --shadow-soft: 0 1px 2px hsl(215 68% 14% / 0.04), 0 4px 16px hsl(215 68% 14% / 0.06);
+    --shadow-glow: 0 8px 30px hsl(168 76% 38% / 0.18);
+
+    --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+    --radius: 0.875rem;
+  }
+
+  /* Defined for completeness; the portal ships in light mode. */
+  .dark {
+    --background: 216 45% 7%;
+    --foreground: 214 30% 94%;
+
+    --card: 216 40% 10%;
+    --card-foreground: 214 30% 94%;
+    --popover: 216 40% 10%;
+    --popover-foreground: 214 30% 94%;
+
+    --primary: 214 70% 62%;
+    --primary-foreground: 215 68% 10%;
+    --primary-glow: 214 80% 72%;
+
+    --secondary: 216 30% 16%;
+    --secondary-foreground: 214 30% 94%;
+
+    --muted: 216 30% 14%;
+    --muted-foreground: 215 16% 64%;
+
+    --accent: 168 70% 45%;
+    --accent-foreground: 215 68% 10%;
+
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --confidential: 0 80% 62%;
+    --confidential-soft: 0 50% 16%;
+    --watermark-opacity: 0.07;
+
+    --border: 216 28% 20%;
+    --input: 216 28% 20%;
+    --ring: 168 70% 45%;
+
+    --chart-grid: 216 28% 18%;
+
+    --gradient-subtle: linear-gradient(180deg, hsl(216 40% 11%), hsl(216 40% 9%));
+    --shadow-soft: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 16px hsl(0 0% 0% / 0.3);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold tracking-tight;
+  }
+}
+
+@layer utilities {
+  .transition-smooth {
+    transition: var(--transition-smooth);
+  }
+}
+
+@layer components {
+  /*
+   * Repeating outlined "CONFIDENTIAL" tile. The SVG is used only as an alpha
+   * mask; the visible colour comes from --confidential so it stays on-token.
+   */
+  .confidential-watermark {
+    background-color: hsl(var(--confidential));
+    opacity: var(--watermark-opacity);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='340'%3E%3Ctext x='280' y='170' text-anchor='middle' dominant-baseline='middle' transform='rotate(-30 280 170)' font-family='Arial, Helvetica, sans-serif' font-weight='700' font-size='64' letter-spacing='6' fill='none' stroke='%23000' stroke-width='2'%3ECONFIDENTIAL%3C/text%3E%3C/svg%3E");
+    mask-size: 560px 340px;
+    mask-repeat: repeat;
+  }
+}
