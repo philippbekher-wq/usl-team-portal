@@ -1,25 +1,98 @@
-gr<!doctype html>
-<html>
-  <body style="margin:0;padding:32px 16px;background:#f4f6fa;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;color:#0f1e33;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>Your USL Team Portal sign-in code</title>
+  </head>
+  <!-- Email clients ignore CSS variables, so the design tokens are inlined as hex. -->
+  <body style="margin:0;padding:0;background-color:#f4f6fa;-webkit-text-size-adjust:100%;">
+    <!-- Inbox preview text -->
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f6fa;">
+      Your sign-in code is {{ .Token }}. It expires in 10 minutes.&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6fa;">
       <tr>
-        <td align="center">
-          <table role="presentation" width="440" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border:1px solid #dde3ec;border-radius:16px;">
+        <td align="center" style="padding:40px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background-color:#ffffff;border:1px solid #dde3ec;border-radius:16px;overflow:hidden;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;color:#0f1e33;">
+            <!-- Header -->
             <tr>
-              <td style="padding:36px 36px 8px;">
-                <p style="margin:0 0 24px;font-size:12px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#62708a;">USL Team Portal</p>
-                <h1 style="margin:0 0 8px;font-size:24px;line-height:1.2;">Your sign-in code</h1>
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:#62708a;">Enter this code to sign in. It expires in 10 minutes.</p>
-                <p style="margin:0 0 24px;padding:16px;background:#ebf0f6;border-radius:12px;text-align:center;font-size:32px;font-weight:700;letter-spacing:10px;font-variant-numeric:tabular-nums;">{{ .Token }}</p>
-                <p style="margin:0 0 32px;font-size:13px;line-height:1.5;color:#62708a;">If you didn&rsquo;t try to sign in, you can ignore this email.</p>
+              <td style="background-color:#0b1f3a;background-image:linear-gradient(135deg,#0b1f3a 0%,#214e8c 100%);padding:28px 32px 26px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="width:28px;height:4px;background-color:#17aa8e;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                </table>
+                <p style="margin:14px 0 0;font-size:13px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffffff;">
+                  USL Team Portal
+                </p>
+                <p style="margin:4px 0 0;font-size:13px;color:#b9c6da;">Club compensation benchmarks</p>
               </td>
             </tr>
+
+            <!-- Body -->
             <tr>
-              <td style="padding:16px 36px;border-top:1px solid #dde3ec;font-size:12px;color:#d22b2b;font-weight:600;letter-spacing:1px;text-transform:uppercase;">
+              <td style="padding:36px 32px 8px;">
+                <h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-0.3px;color:#0f1e33;">
+                  Your sign-in code
+                </h1>
+                <p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#62708a;">
+                  Enter this code on the sign-in page to access your club&rsquo;s dashboard.
+                </p>
+
+                <!-- Code -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td align="center" style="background-color:#ebf0f6;border:1px solid #dde3ec;border-radius:12px;padding:22px 12px;">
+                      <span style="font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:36px;line-height:1;font-weight:700;letter-spacing:12px;color:#0b1f3a;padding-left:12px;">{{ .Token }}</span>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:12px 0 28px;font-size:13px;line-height:1.5;color:#62708a;text-align:center;">
+                  Expires in <strong style="color:#0f1e33;">10 minutes</strong> &middot; can be used once
+                </p>
+
+                <!-- Button -->
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                  <tr>
+                    <td align="center" style="border-radius:10px;background-color:#0b1f3a;">
+                      <a href="{{ .SiteURL }}/login" target="_blank" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">
+                        Open the portal &rarr;
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Security note -->
+            <tr>
+              <td style="padding:28px 32px 32px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="border-top:1px solid #dde3ec;padding-top:20px;font-size:13px;line-height:1.6;color:#62708a;">
+                      This code was requested for <span style="color:#0f1e33;">{{ .Email }}</span>.
+                      If that wasn&rsquo;t you, ignore this email &mdash; nobody can sign in without the code.
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td style="background-color:#fdecec;padding:14px 32px;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#d22b2b;">
                 Confidential &middot; For authorized club personnel only
               </td>
             </tr>
           </table>
+
+          <p style="margin:20px 0 0;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;color:#8a96ab;">
+            Sent by USL Team Portal &middot; Please don&rsquo;t reply to this email.
+          </p>
         </td>
       </tr>
     </table>

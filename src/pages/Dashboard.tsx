@@ -9,7 +9,6 @@ import { LeagueHistogramChart } from '@/components/portal/LeagueHistogramChart'
 import { ConfidentialWatermark } from '@/components/portal/ConfidentialWatermark'
 import { PlayersTable } from '@/components/portal/PlayersTable'
 import { TeamSidebar } from '@/components/portal/TeamSidebar'
-import { season } from '@/data/mock'
 import { useAuth } from '@/lib/auth'
 import { FunctionError, useTeamSummary, type TeamSummary } from '@/lib/queries'
 
@@ -60,6 +59,9 @@ export function Dashboard() {
 
   return <DashboardView team={summary.data} email={email} />
 }
+
+// USL seasons run within a calendar year, so the current year is the season.
+const season = new Date().getFullYear()
 
 function DashboardView({ team, email }: { team: TeamSummary | undefined; email: string }) {
   const { signOut } = useAuth()
