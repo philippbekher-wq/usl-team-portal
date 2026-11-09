@@ -19,21 +19,22 @@ export default function ApprovalsApp() {
   const location = useLocation()
   const signedIn = !!session
   const wasSignedIn = useRef(false)
+  const here = location.pathname + location.search
 
+  // Remember a deep link interrupted by signing in, but not the page someone
+  // deliberately signed out from.
   useEffect(() => {
+    if (loading) return
     if (signedIn) {
       wasSignedIn.current = true
       clearReturnTo()
+    } else if (!wasSignedIn.current) {
+      rememberReturnTo(here)
     }
-  }, [signedIn])
+  }, [loading, signedIn, here])
 
   if (loading) return <FullPageSpinner />
-  if (!signedIn) {
-    // Remember a deep link interrupted by signing in, but not the page someone
-    // deliberately signed out from.
-    if (!wasSignedIn.current) rememberReturnTo(location.pathname + location.search)
-    return <Navigate to="/login" replace />
-  }
+  if (!signedIn) return <Navigate to="/login" replace />
 
   return (
     <Routes>
