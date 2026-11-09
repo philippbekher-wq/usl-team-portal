@@ -45,6 +45,11 @@ export default {
           DEFAULT: 'hsl(var(--confidential))',
           soft: 'hsl(var(--confidential-soft))',
         },
+        warning: {
+          DEFAULT: 'hsl(var(--warning))',
+          foreground: 'hsl(var(--warning-foreground))',
+          soft: 'hsl(var(--warning-soft))',
+        },
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
