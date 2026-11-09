@@ -93,7 +93,7 @@ node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown       # 
 
 ## Reverting
 
-Merging or not, the code is the easy part. These steps also remove what lives on the Supabase project.
+Merging or not, the code is the easy part. These steps also remove what lives on the Supabase project. Run steps 3 to 6 from a checkout that still has this feature's files (`git checkout feature/uslpa-approvals-forms`, or `main` if it's merged and not yet reverted), and do the code removal last.
 
 1. **Turn it off:** remove `VITE_FEATURE_APPROVALS` on DigitalOcean and rebuild, then run `supabase secrets set FEATURE_APPROVALS=false`.
 2. **Export anything worth keeping.** The next steps destroy all approvals data and files.
@@ -119,7 +119,7 @@ Merging or not, the code is the easy part. These steps also remove what lives on
    ```
    `RESEND_API_KEY` here is only the function's copy. Sign-in emails use the separate Auth SMTP settings.
 7. **Remove the code:**
-   - Not merged: `git branch -D feature/uslpa-approvals-forms`, and `git push origin --delete feature/uslpa-approvals-forms` if it was pushed.
+   - Not merged: `git checkout main && git branch -D feature/uslpa-approvals-forms`, and `git push origin --delete feature/uslpa-approvals-forms` if it was pushed.
    - Merged: `git revert -m 1 <merge-commit>` on `main`.
 8. **Clean up by hand** anything added outside the repo: league auth users, and a raised storage limit.
 
