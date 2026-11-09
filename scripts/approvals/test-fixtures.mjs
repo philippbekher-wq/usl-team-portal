@@ -3,11 +3,12 @@
 // IDs still start at 001.
 //
 //   node --env-file=.env.local scripts/approvals/test-fixtures.mjs setup
-//   node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown [--ldn]
+//   node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown [--org=DCP]
 //
 // Test users use Resend's delivered+...@resend.dev addresses, so nobody real gets
-// email. --ldn also removes the Loudoun United organization added for click-through
-// testing, together with its submissions and files.
+// email. --org also removes a real club's organization that was added only for
+// click-through testing, together with its submissions and files. Never use it on
+// a club that's really using the feature.
 import { fileURLToPath } from 'node:url'
 
 import { createClient } from '@supabase/supabase-js'
@@ -147,7 +148,7 @@ async function removeOrgData(orgIds, { keepOrgs = false } = {}) {
   if (!keepOrgs) await must(admin.from('approvals_organizations').delete().in('id', orgIds))
 }
 
-export async function teardown({ ldn = false } = {}) {
+export async function teardown({ extraOrgCode } = {}) {
   const orgs = await must(admin.from('approvals_organizations').select('id, org_code'))
   const byCode = new Map(orgs.map((o) => [o.org_code, o.id]))
 
@@ -157,7 +158,7 @@ export async function teardown({ ldn = false } = {}) {
     if (found) userIds.set(key, found.id)
   }
 
-  const codes = ldn ? [...TEST_ORG_CODES, 'LDN'] : TEST_ORG_CODES
+  const codes = extraOrgCode ? [...TEST_ORG_CODES, extraOrgCode] : TEST_ORG_CODES
   for (const code of codes) await removeObjects(await listAllObjects(code))
   await removeOrgData(codes.filter((code) => byCode.has(code)).map((code) => byCode.get(code)))
 
@@ -210,10 +211,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await setup()
     console.log('Test fixtures ready.')
   } else if (command === 'teardown') {
-    await teardown({ ldn: process.argv.includes('--ldn') })
+    await teardown({ extraOrgCode: process.argv.find((a) => a.startsWith('--org='))?.slice('--org='.length) })
     console.log('Test fixtures removed.')
   } else {
-    console.log('Usage: test-fixtures.mjs setup | teardown [--ldn]')
+    console.log('Usage: test-fixtures.mjs setup | teardown [--org=CODE]')
     process.exit(1)
   }
 }
