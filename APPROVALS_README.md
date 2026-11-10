@@ -1,12 +1,15 @@
 # Image Rights Approvals
 
-A tab in the USL Team Portal where clubs and the league submit player marketing materials to the USLPA, plus a year-end batch form for streamlined clubs. Full requirements: `forms_requirements/USLPA_APPROVALS_FORMS.md`.
+A tab in the USL Team Portal where clubs submit player marketing materials to the USLPA, plus a year-end batch form for streamlined clubs. Full requirements: `forms_requirements/USLPA_APPROVALS_FORMS.md`.
+
+**Clubs only.** The spec also asked for league accounts, but the client decided the league won't use the portal, so they were removed. Each club submits with its existing portal login, so there's no separate user list.
 
 The feature is flag-gated and isolated so it can be removed cleanly. All new code is in `src/approvals/`, `supabase/functions/approvals/`, `supabase/functions/_shared/approvals/` and `scripts/approvals/`.
 
 ## How it works
 
-- **Reads:** the browser reads `public.approvals_*` tables directly, and RLS limits it to its own organization.
+- **Who:** a login's club is its `public.teams.auth_user_id` link (set by Make.com), resolved live. A login without a team has no organization and sees "Not available yet".
+- **Reads:** the browser reads `public.approvals_*` tables directly, and RLS limits it to its own club and roster.
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
@@ -29,8 +32,7 @@ Migrations are `supabase/migrations/20261109100*_approvals_*.sql`. Each has a ro
 
 | Table | Holds |
 |---|---|
-| `approvals_organizations` | Clubs and the league: type, code, league, track, fee paid, Airtable team id |
-| `approvals_organization_members` | Explicit links only: league users and extra club submitters. A club's main login resolves live from `public.teams.auth_user_id`, so Make.com reattaches apply immediately |
+| `approvals_organizations` | One row per club: code, league, track, fee paid, Airtable team id |
 | `approvals_submissions` and `_sponsors`, `_players`, `_affiliates`, `_files` | Submissions, including nullable decision fields for the future USLPA screens |
 | `approvals_sponsors`, `approvals_affiliates` | Deduped by trimmed, case-insensitive name; new ones start Unverified |
 | `approvals_players` | Mirror of Airtable players: names and team links only, never payroll or personal fields. Refreshed from the form when over 6 hours old |
@@ -38,7 +40,7 @@ Migrations are `supabase/migrations/20261109100*_approvals_*.sql`. Each has a ro
 | `approvals_id_counters` | Atomic per-organization, per-year sequence |
 | `approvals_leagues`, `approvals_material_types`, `approvals_sync_state` | Lookups and the refresh lease |
 
-**Never add a policy to `public.teams` or give a league user a row in it.** `getCallerTeam` trusts RLS to return one row, so that could serve another club's compensation data.
+**Never add a policy to `public.teams`.** `getCallerTeam` trusts RLS to return one row, so a broader policy could serve another club's compensation data.
 
 ## Storage
 
@@ -52,18 +54,9 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 |---|---|
 | Material type list | Rows in `approvals_material_types` |
 | Club codes | `scripts/approvals/org-codes.json`. Codes end up in IDs and file paths, so the sync script never changes an existing one |
-| Accepted file types, time zone, copy-to-other-submitters | Top of `rules.ts` |
+| Accepted file types, upload limit, time zone | Top of `rules.ts` |
 | Mark a club streamlined | `update approvals_organizations set track = 'streamlined', streamlined_fee_paid = true where org_code = 'LOU';` |
-
-**Add a league user:** invite them as usual, then:
-
-```sql
-insert into public.approvals_organization_members (user_id, organization_id)
-select u.id, o.id from auth.users u, public.approvals_organizations o
-where u.email = 'person@uslsoccer.com' and o.org_code = 'USL';
-```
-
-The same statement with a club's code adds an extra submitter for that club. They see only this tab, not compensation data.
+| Change who submits for a club | Change the club's login the usual way. The tab follows `public.teams.auth_user_id` immediately |
 
 ## Testing
 
@@ -80,16 +73,15 @@ node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown       # 
 - Unset `RESEND_API_KEY` on the function before running `e2e.mjs`, because a run creates about 60 submissions.
 - Run teardown between runs of `screenshots.mjs`.
 - If Playwright can't find its browser, set `CHROME_EXE` to an already-downloaded Chromium.
-- Test users and organizations are temporary. Teardown only clears a team link it made itself.
+- Test users and organizations are temporary. Setup links each test login to an unlinked test team (`Testing team 3`, `Testing team 2`, `Testing Team`) and stops if one is already linked. Teardown only clears links it made itself.
 
 ## Going live
 
 1. Have the client confirm `org-codes.json`.
 2. Run `node --env-file=.env.local scripts/sync-teams.mjs`. `Fort Lauderdale United FC (Super League)` is in Airtable but not yet in `public.teams`.
 3. Run `node --env-file=.env.local scripts/approvals/sync-organizations.mjs --dry-run`, check the output, then run it without `--dry-run`.
-4. Add the league users.
-5. Mark streamlined clubs.
-6. Merge the branch and set `VITE_FEATURE_APPROVALS=true` on DigitalOcean. Merging to `main` triggers the production deploy.
+4. Mark streamlined clubs.
+5. Merge the branch and set `VITE_FEATURE_APPROVALS=true` on DigitalOcean. Merging to `main` triggers the production deploy.
 
 ## Reverting
 
@@ -121,7 +113,7 @@ Merging or not, the code is the easy part. These steps also remove what lives on
 7. **Remove the code:**
    - Not merged: `git checkout main && git branch -D feature/uslpa-approvals-forms`, and `git push origin --delete feature/uslpa-approvals-forms` if it was pushed.
    - Merged: `git revert -m 1 <merge-commit>` on `main`.
-8. **Clean up by hand** anything added outside the repo: league auth users, and a raised storage limit.
+8. **Clean up by hand** anything added outside the repo, such as a raised storage limit.
 
 `supabase/rollbacks/approvals/20261109100400_approvals_sweep_keep_referenced.down.sql` is only for reverting that one migration on its own. Step 4 doesn't need it, because the functions rollback drops the function.
 
