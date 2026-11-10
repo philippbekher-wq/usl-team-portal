@@ -25,7 +25,6 @@ const { codes } = JSON.parse(readFileSync(new URL('./org-codes.json', import.met
 const seen = new Map()
 for (const [team, code] of Object.entries(codes)) {
   if (!/^[A-Z0-9]{2,5}$/.test(code)) throw new Error(`Bad code ${code} for ${team}`)
-  if (code === 'USL') throw new Error(`USL is reserved for the league (${team})`)
   if (seen.has(code)) throw new Error(`Code ${code} used by both ${seen.get(code)} and ${team}`)
   seen.set(code, team)
 }
@@ -57,7 +56,6 @@ if (teamsError) throw teamsError
 const { data: orgs, error: orgsError } = await db
   .from('approvals_organizations')
   .select('team_airtable_rec_id, org_code, name, league_id')
-  .eq('org_type', 'club')
 if (orgsError) throw orgsError
 const { data: leagues, error: leaguesError } = await db.from('approvals_leagues').select('id, name')
 if (leaguesError) throw leaguesError
@@ -101,7 +99,6 @@ for (const team of candidates) {
     created++
     if (!dryRun) {
       const { error } = await db.from('approvals_organizations').insert({
-        org_type: 'club',
         name: team.name,
         org_code: code,
         league_id: leagueId,

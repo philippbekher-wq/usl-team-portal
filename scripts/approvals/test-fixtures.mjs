@@ -18,12 +18,14 @@ if (!URL_ || !ANON || !SERVICE) throw new Error('Missing Supabase settings in .e
 
 export const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } })
 
-/** linkedTeam: attached through teams.auth_user_id, the way real clubs are. */
+/**
+ * Each club user is attached to an unlinked test team through teams.auth_user_id,
+ * the way real clubs are. noOrg has no team, so it has no organization either.
+ */
 export const TEST_USERS = {
-  club: { email: 'delivered+approvals-ts1@resend.dev', orgCode: 'TS1', team: 'Testing team 3', linkedTeam: true },
+  club: { email: 'delivered+approvals-ts1@resend.dev', orgCode: 'TS1', team: 'Testing team 3' },
   otherClub: { email: 'delivered+approvals-ts2@resend.dev', orgCode: 'TS2', team: 'Testing team 2' },
   streamlined: { email: 'delivered+approvals-ts3@resend.dev', orgCode: 'TS3', team: 'Testing Team', track: 'streamlined' },
-  league: { email: 'delivered+approvals-usl@resend.dev', orgCode: 'USL' },
   noOrg: { email: 'delivered+approvals-none@resend.dev' },
 }
 
@@ -70,57 +72,35 @@ export async function setup() {
 
     if (!user.orgCode) continue
 
-    let orgId
-    if (user.orgCode === 'USL') {
-      orgId = (await must(admin.from('approvals_organizations').select('id').eq('org_code', 'USL').single())).id
-    } else {
-      const matches = teams.filter((t) => t.name === user.team)
-      if (matches.length !== 1) throw new Error(`Expected one team named "${user.team}", found ${matches.length}`)
-      const [team] = matches
+    const matches = teams.filter((t) => t.name === user.team)
+    if (matches.length !== 1) throw new Error(`Expected one team named "${user.team}", found ${matches.length}`)
+    const [team] = matches
 
-      if (user.linkedTeam) {
-        if (team.auth_user_id && team.auth_user_id !== authUser.id) {
-          throw new Error(`"${team.name}" is already linked to a login; leaving it alone. Pick another test team.`)
-        }
-        await must(admin.from('teams').update({ auth_user_id: authUser.id }).eq('airtable_rec_id', team.airtable_rec_id))
-      }
-
-      const org = await must(
-        admin
-          .from('approvals_organizations')
-          .upsert(
-            {
-              org_type: 'club',
-              name: `${user.team} (approvals test)`,
-              org_code: user.orgCode,
-              team_airtable_rec_id: team.airtable_rec_id,
-              track: user.track ?? 'standard',
-              streamlined_fee_paid: user.track === 'streamlined',
-            },
-            { onConflict: 'org_code' },
-          )
-          .select('id')
-          .single(),
-      )
-      orgId = org.id
-
-      const players = ['Alex', 'Blake', 'Casey'].map((first, i) => ({
-        airtable_rec_id: `${PLAYER_ID_PREFIX}${user.orgCode}${String(i).padStart(6, '0')}`,
-        full_name: `${first} Test ${user.orgCode}`,
-        team_name: user.team,
-        team_airtable_rec_ids: [team.airtable_rec_id],
-        is_active: true,
-      }))
-      await must(admin.from('approvals_players').upsert(players, { onConflict: 'airtable_rec_id' }))
+    if (team.auth_user_id && team.auth_user_id !== authUser.id) {
+      throw new Error(`"${team.name}" is already linked to a login; leaving it alone. Pick another test team.`)
     }
+    await must(admin.from('teams').update({ auth_user_id: authUser.id }).eq('airtable_rec_id', team.airtable_rec_id))
 
-    if (!user.linkedTeam) {
-      await must(
-        admin
-          .from('approvals_organization_members')
-          .upsert({ user_id: authUser.id, organization_id: orgId }, { onConflict: 'user_id' }),
-      )
-    }
+    await must(
+      admin.from('approvals_organizations').upsert(
+        {
+          name: `${user.team} (approvals test)`,
+          org_code: user.orgCode,
+          team_airtable_rec_id: team.airtable_rec_id,
+          track: user.track ?? 'standard',
+          streamlined_fee_paid: user.track === 'streamlined',
+        },
+        { onConflict: 'org_code' },
+      ),
+    )
+
+    const players = ['Alex', 'Blake', 'Casey'].map((first, i) => ({
+      airtable_rec_id: `${PLAYER_ID_PREFIX}${user.orgCode}${String(i).padStart(6, '0')}`,
+      full_name: `${first} Test ${user.orgCode}`,
+      team_airtable_rec_ids: [team.airtable_rec_id],
+      is_active: true,
+    }))
+    await must(admin.from('approvals_players').upsert(players, { onConflict: 'airtable_rec_id' }))
   }
 
   // Keeps a background roster refresh from deactivating the fake players mid-test.
@@ -132,7 +112,7 @@ export async function setup() {
  * affiliates are shared across organizations and can't go while any submission
  * still links to them.
  */
-async function removeOrgData(orgIds, { keepOrgs = false } = {}) {
+async function removeOrgData(orgIds) {
   if (orgIds.length === 0) return
   await must(admin.from('approvals_submissions').update({ prior_submission_id: null }).in('organization_id', orgIds))
   await must(admin.from('approvals_submissions').delete().in('organization_id', orgIds))
@@ -145,7 +125,7 @@ async function removeOrgData(orgIds, { keepOrgs = false } = {}) {
   const { error } = await admin.from('approvals_affiliates').delete().in('created_by_org_id', orgIds)
   if (error && error.code !== '23503') throw error
 
-  if (!keepOrgs) await must(admin.from('approvals_organizations').delete().in('id', orgIds))
+  await must(admin.from('approvals_organizations').delete().in('id', orgIds))
 }
 
 export async function teardown({ extraOrgCode } = {}) {
@@ -162,32 +142,10 @@ export async function teardown({ extraOrgCode } = {}) {
   for (const code of codes) await removeObjects(await listAllObjects(code))
   await removeOrgData(codes.filter((code) => byCode.has(code)).map((code) => byCode.get(code)))
 
-  // The league org stays, but test runs must leave no trace in its sequence. Real
-  // league submissions, if there are any, are left alone.
-  const uslId = byCode.get('USL')
-  const testUsers = [...userIds.values()]
-  if (uslId && testUsers.length) {
-    const subs = await must(
-      admin.from('approvals_submissions').select('id').eq('organization_id', uslId).in('submitted_by', testUsers),
-    )
-    if (subs.length) {
-      const ids = subs.map((s) => s.id)
-      const files = await must(admin.from('approvals_submission_files').select('storage_path').in('submission_id', ids))
-      await removeObjects(files.map((f) => f.storage_path).filter(Boolean))
-      await must(admin.from('approvals_submissions').update({ prior_submission_id: null }).in('id', ids))
-      await must(admin.from('approvals_submissions').delete().in('id', ids))
-    }
-    const remaining = await must(admin.from('approvals_submissions').select('id').eq('organization_id', uslId).limit(1))
-    if (remaining.length === 0) {
-      await removeOrgData([uslId], { keepOrgs: true })
-      await removeObjects(await listAllObjects('USL'))
-    }
-  }
-
   await must(admin.from('approvals_players').delete().like('airtable_rec_id', `${PLAYER_ID_PREFIX}%`))
 
   for (const [key, id] of userIds) {
-    if (TEST_USERS[key].linkedTeam) {
+    if (TEST_USERS[key].team) {
       // Only ever clears the link this script made.
       await must(admin.from('teams').update({ auth_user_id: null }).eq('auth_user_id', id).eq('name', TEST_USERS[key].team))
     }

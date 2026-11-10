@@ -38,21 +38,21 @@ const valid = (overrides: Partial<SubmissionInput> = {}): SubmissionInput => ({
 })
 
 test('a complete submission has no errors', () => {
-  assert.deepEqual(validateSubmission(valid(), 'club'), {})
+  assert.deepEqual(validateSubmission(valid()), {})
 })
 
 test('an empty form reports every top-level required field', () => {
-  const errors = validateSubmission(EMPTY_SUBMISSION, 'club')
+  const errors = validateSubmission(EMPTY_SUBMISSION)
   for (const field of ['mediaType', 'productKind', 'isTemplate', 'alreadyUsed', 'materialTypeCode', 'sponsors', 'playerIds', 'files']) {
     assert.ok(errors[field as keyof typeof errors], `${field} should be required`)
   }
 })
 
 test('video needs a length and timestamps', () => {
-  const errors = validateSubmission(valid({ mediaType: 'video' }), 'club')
+  const errors = validateSubmission(valid({ mediaType: 'video' }))
   assert.ok(errors.videoLength)
   assert.ok(errors.playerTimestamps)
-  assert.deepEqual(validateSubmission(valid({ mediaType: 'video', videoLength: '1:30', playerTimestamps: '0:12' }), 'club'), {})
+  assert.deepEqual(validateSubmission(valid({ mediaType: 'video', videoLength: '1:30', playerTimestamps: '0:12' })), {})
 })
 
 test('video length parsing', () => {
@@ -67,48 +67,51 @@ test('video length parsing', () => {
 
 test('products need their own fields and skip the usage panel', () => {
   const base = valid({ productKind: 'licensed_product', platformControl: [], usageChannels: [], firstUseDate: '' })
-  const errors = validateSubmission(base, 'club')
+  const errors = validateSubmission(base)
   assert.ok(errors.productType && errors.estimatedQuantity && errors.licensee && errors.distributionDate)
   assert.equal(errors.platformControl, undefined)
   assert.equal(errors.firstUseDate, undefined)
   assert.deepEqual(
-    validateSubmission(
-      { ...base, productType: 'Bobblehead', estimatedQuantity: '500', licensee: 'Acme', distributionDate: '2026-12-01' },
-      'club',
-    ),
+    validateSubmission({
+      ...base,
+      productType: 'Bobblehead',
+      estimatedQuantity: '500',
+      licensee: 'Acme',
+      distributionDate: '2026-12-01',
+    }),
     {},
   )
 })
 
 test('quantity must be a whole number above zero', () => {
   for (const estimatedQuantity of ['0', '-5', '1.5', 'many', '']) {
-    const errors = validateSubmission(valid({ productKind: 'giveaway_premium', estimatedQuantity }), 'club')
+    const errors = validateSubmission(valid({ productKind: 'giveaway_premium', estimatedQuantity }))
     assert.ok(errors.estimatedQuantity, estimatedQuantity)
   }
 })
 
 test('third party requires at least one affiliate', () => {
-  assert.ok(validateSubmission(valid({ platformControl: ['third_party'] }), 'club').affiliates)
-  assert.deepEqual(validateSubmission(valid({ platformControl: ['third_party'], newAffiliateNames: ['ESPN'] }), 'club'), {})
+  assert.ok(validateSubmission(valid({ platformControl: ['third_party'] })).affiliates)
+  assert.deepEqual(validateSubmission(valid({ platformControl: ['third_party'], newAffiliateNames: ['ESPN'] })), {})
 })
 
 test('usage channels can be satisfied by the Other text alone', () => {
-  assert.ok(validateSubmission(valid({ usageChannels: [] }), 'club').usageChannels)
-  assert.deepEqual(validateSubmission(valid({ usageChannels: [], usageOther: 'Team bus wrap' }), 'club'), {})
+  assert.ok(validateSubmission(valid({ usageChannels: [] })).usageChannels)
+  assert.deepEqual(validateSubmission(valid({ usageChannels: [], usageOther: 'Team bus wrap' })), {})
 })
 
 test('run-through date cannot precede first use', () => {
-  assert.ok(validateSubmission(valid({ runThroughDate: '2026-11-01' }), 'club').runThroughDate)
-  assert.deepEqual(validateSubmission(valid({ runThroughDate: '2026-11-20' }), 'club'), {})
+  assert.ok(validateSubmission(valid({ runThroughDate: '2026-11-01' })).runThroughDate)
+  assert.deepEqual(validateSubmission(valid({ runThroughDate: '2026-11-20' })), {})
 })
 
 test('impossible dates are rejected', () => {
-  assert.ok(validateSubmission(valid({ firstUseDate: '2026-02-30' }), 'club').firstUseDate)
+  assert.ok(validateSubmission(valid({ firstUseDate: '2026-02-30' })).firstUseDate)
 })
 
 test('a template allows exactly one sponsor, counting new ones', () => {
-  assert.ok(validateSubmission(valid({ isTemplate: true, newSponsorNames: ['Second'] }), 'club').sponsors)
-  assert.deepEqual(validateSubmission(valid({ isTemplate: true }), 'club'), {})
+  assert.ok(validateSubmission(valid({ isTemplate: true, newSponsorNames: ['Second'] })).sponsors)
+  assert.deepEqual(validateSubmission(valid({ isTemplate: true })), {})
 })
 
 test('already-used is locked for products and templates', () => {
@@ -117,19 +120,19 @@ test('already-used is locked for products and templates', () => {
   assert.equal(alreadyUsedLocked({ productKind: 'giveaway_premium', isTemplate: false }), true)
   assert.equal(alreadyUsedLocked({ productKind: 'neither', isTemplate: true }), true)
   // Locked, so no answer is required.
-  assert.equal(validateSubmission(valid({ isTemplate: true, alreadyUsed: null }), 'club').alreadyUsed, undefined)
+  assert.equal(validateSubmission(valid({ isTemplate: true, alreadyUsed: null })).alreadyUsed, undefined)
 })
 
 test('revision id format', () => {
-  assert.equal(validateSubmission(valid({ revisionOf: 'lou-2026-033' }), 'club').revisionOf, undefined)
-  assert.equal(validateSubmission(valid({ revisionOf: 'LOU-2026-1000' }), 'club').revisionOf, undefined)
-  assert.ok(validateSubmission(valid({ revisionOf: 'nope' }), 'club').revisionOf)
+  assert.equal(validateSubmission(valid({ revisionOf: 'lou-2026-033' })).revisionOf, undefined)
+  assert.equal(validateSubmission(valid({ revisionOf: 'LOU-2026-1000' })).revisionOf, undefined)
+  assert.ok(validateSubmission(valid({ revisionOf: 'nope' })).revisionOf)
 })
 
 test('needs at least one file or link, and links must be URLs', () => {
-  assert.ok(validateSubmission(valid({ links: [] }), 'club').files)
-  assert.ok(validateSubmission(valid({ links: ['not a url'] }), 'club').files)
-  assert.deepEqual(validateSubmission(valid({ links: [], stagedFiles: [{ path: 'a', name: 'a.png' }] }), 'club'), {})
+  assert.ok(validateSubmission(valid({ links: [] })).files)
+  assert.ok(validateSubmission(valid({ links: ['not a url'] })).files)
+  assert.deepEqual(validateSubmission(valid({ links: [], stagedFiles: [{ path: 'a', name: 'a.png' }] })), {})
 })
 
 test('hidden fields are never stored', () => {
@@ -208,7 +211,7 @@ test('untrusted bodies are coerced safely', () => {
   assert.deepEqual(input.playerIds, ['a'])
   assert.deepEqual(input.stagedFiles, [])
   assert.doesNotThrow(() => normalizeSubmission(null))
-  assert.ok(validateSubmission(normalizeSubmission(null), 'club').mediaType)
+  assert.ok(validateSubmission(normalizeSubmission(null)).mediaType)
 })
 
 test('year-end batch rules', () => {

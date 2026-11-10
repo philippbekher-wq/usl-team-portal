@@ -1,4 +1,4 @@
-// Walks the club, league and streamlined journeys in a real browser, with real
+// Walks the club and streamlined-club journeys in a real browser, with real
 // uploads, and captures each state at desktop widths.
 //
 //   VITE_FEATURE_APPROVALS=true npx vite                 (in another terminal)
@@ -40,7 +40,7 @@ const problems = []
 function watch(page, label) {
   page.on('pageerror', (e) => problems.push(`${label}: ${e.message}`))
   page.on('console', (m) => {
-    // The roster and team lookups legitimately return 404 no_team for league users.
+    // The team lookup legitimately returns 404 no_team for a login without a club.
     if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) problems.push(`${label}: ${m.text()}`)
   })
 }
@@ -237,48 +237,21 @@ async function pickFrom(page, triggerId, search, optionName) {
   await page.getByText("We can't find that ID for your organization").scrollIntoViewIfNeeded()
   await shot(page, '11-revision-error')
 
+  // Only this club's roster, with no other club's players.
+  await page.locator('#players').click()
+  await page.getByRole('option', { name: /Alex Test TS1/ }).waitFor()
+  assert.equal(await page.getByRole('option', { name: /TS2|TS3/ }).count(), 0, "no other club's players")
+  await settle(page)
+  await shot(page, '12-roster-own-club-only')
+  await closeDropdown(page)
+
+  // /approvals/year-end isn't for standard clubs.
+  await page.goto(`${base}/approvals/year-end`, { waitUntil: 'networkidle' })
+  await page.waitForURL(`${base}/approvals/new`)
+
   // Back to the existing dashboard tab.
   await page.getByRole('link', { name: 'Compensation overview' }).click()
   await page.waitForURL(`${base}/`)
-  await close()
-}
-
-// ---------------------------------------------------------------------------
-// League
-// ---------------------------------------------------------------------------
-{
-  console.log('league journey')
-  const { page, close } = await open(1440)
-  watch(page, 'league')
-  await signInVia(page, 'league')
-  await page.waitForURL(`${base}/approvals/new`, { timeout: 30_000 })
-  await page.waitForLoadState('networkidle')
-  await page.getByRole('heading', { name: 'Image Rights Approvals' }).waitFor()
-  await settle(page)
-  await shot(page, '12-league-top')
-
-  assert.equal(await page.getByRole('link', { name: 'Compensation overview' }).count(), 0, 'no club tabs for the league')
-  assert.ok(await page.getByText('Average Base Compensation').count() === 0, 'no compensation figures')
-
-  // League wording for platform control.
-  await choose(page, 'Neither')
-  await settle(page)
-  assert.ok(await page.getByRole('checkbox', { name: 'The league (own platforms)' }).isVisible())
-  assert.ok(await page.getByRole('checkbox', { name: 'A club', exact: true }).isVisible())
-
-  // Searching across all players, not one roster.
-  await page.locator('#players').click()
-  await page.getByText('Type at least 2 letters').waitFor()
-  await page.getByPlaceholder('Search by name…').fill('test ts2')
-  await page.getByRole('option', { name: /Alex Test TS2/ }).waitFor()
-  await shot(page, '13-league-player-search')
-  await page.getByRole('option', { name: /Alex Test TS2/ }).click()
-  await closeDropdown(page)
-  await shot(page, '14-league-form-full', { fullPage: true })
-
-  // /approvals/year-end isn't for standard organizations.
-  await page.goto(`${base}/approvals/year-end`, { waitUntil: 'networkidle' })
-  await page.waitForURL(`${base}/approvals/new`)
   await close()
 }
 

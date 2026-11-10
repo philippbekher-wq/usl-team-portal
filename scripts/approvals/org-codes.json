@@ -1,5 +1,5 @@
 {
-  "_comment": "Airtable team name -> short code used in submission IDs and file paths. 2-5 capitals or digits. USL is reserved for the league. Codes are embedded in IDs and paths once a club submits, so confirm them before go-live. One code per Airtable team record, so a club with a team in two leagues has two codes. Test teams are left out on purpose.",
+  "_comment": "Airtable team name -> short code used in submission IDs and file paths. 2-5 capitals or digits. Codes are embedded in IDs and paths once a club submits, so confirm them before go-live. One code per Airtable team record, so a club with a team in two leagues has two codes. Test teams are left out on purpose.",
   "codes": {
     "Louisville City FC": "LOU",
     "Loudoun United FC": "LDN",

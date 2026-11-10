@@ -23,7 +23,6 @@ await setup()
 const club = await signIn('club')
 const otherClub = await signIn('otherClub')
 const streamlined = await signIn('streamlined')
-const league = await signIn('league')
 const noOrg = await signIn('noOrg')
 
 async function must(promise) {
@@ -164,14 +163,6 @@ await check('streamlined club, template or product -> still Pre-approval with a 
   const product = await submit(streamlined, productFields, streamlinedPlayers)
   assert.equal(product.body.track, 'pre_approval')
   assert.ok(product.body.replyBy)
-})
-
-await check('the league submits as USL-YEAR-SEQ and can depict any player', async () => {
-  const res = await submit(league, { platformControl: ['league'] }, [clubPlayers[0], otherClubPlayers[0]])
-  counter(res.status, 200, JSON.stringify(res.body))
-  assert.match(res.body.submissionCode, new RegExp(`^USL-${year}-\\d{3}$`))
-  const row = await stored(res.body.submissionCode)
-  assert.equal(row.org_type, 'league')
 })
 
 console.log('\nConcurrency and double submission')
@@ -478,23 +469,23 @@ await check('a user reads only their own organization and its submissions', asyn
   assert.ok(subs.every((s) => s.submission_code.startsWith('TS1-')))
 })
 
-await check("a club sees its own roster only; the league sees every club's", async () => {
+await check('each club sees its own roster only', async () => {
   const mine = await must(club.client.from('approvals_players').select('full_name'))
   assert.ok(mine.length === 3 && mine.every((p) => p.full_name.endsWith('TS1')))
-  const all = await must(league.client.from('approvals_players').select('full_name').like('airtable_rec_id', 'recTEST%'))
-  assert.equal(all.length, 9)
+  const theirs = await must(otherClub.client.from('approvals_players').select('full_name'))
+  assert.ok(theirs.length === 3 && theirs.every((p) => p.full_name.endsWith('TS2')))
 })
 
 await check('direct inserts are refused for every table', async () => {
   const { error: sub } = await club.client.from('approvals_submissions').insert({
-    submission_code: 'TS1-1999-001', organization_id: await orgId('TS1'), season_year: 1999, org_type: 'club',
+    submission_code: 'TS1-1999-001', organization_id: await orgId('TS1'), season_year: 1999,
     submitted_by_email: 'x', media_type: 'graphic', product_kind: 'neither', platform_control: ['club'],
     usage_channels: ['social_media'], first_use_date: '2026-01-01', is_template: false, already_used: false,
     material_type_code: 'flyer', track: 'streamlined', status: 'approved', idempotency_key: randomUUID(),
   })
   assert.ok(sub, 'submissions')
   assert.ok((await club.client.from('approvals_sponsors').insert({ organization_id: await orgId('TS1'), name: 'Forged', status: 'verified' })).error, 'sponsors')
-  assert.ok((await club.client.from('approvals_organization_members').insert({ user_id: club.user.id, organization_id: await orgId('TS2') })).error, 'members')
+  assert.ok((await club.client.from('approvals_organizations').insert({ name: 'Forged', org_code: 'FRG', team_airtable_rec_id: 'recFORGED' })).error, 'organizations')
   assert.ok((await club.client.from('approvals_id_counters').insert({ organization_id: await orgId('TS1'), season_year: 1999, kind: 'submission', last_value: 1 })).error, 'counters')
 })
 
@@ -564,7 +555,13 @@ await check('a login linked through public.teams resolves live and loses access 
 await check('existing portal access is unaffected: a club login still sees exactly one team', async () => {
   const teams = await must(club.client.from('teams').select('name'))
   assert.equal(teams.length, 1)
-  assert.equal((await must(league.client.from('teams').select('name'))).length, 0)
+  assert.equal((await must(noOrg.client.from('teams').select('name'))).length, 0)
+})
+
+await check('the league organization and member links are gone: clubs only', async () => {
+  assert.equal((await admin.from('approvals_organizations').select('id').eq('org_code', 'USL')).data.length, 0)
+  assert.ok((await admin.from('approvals_organization_members').select('user_id')).error, 'no members table')
+  assert.ok((await admin.from('approvals_organizations').select('org_type')).error, 'no org_type column')
 })
 
 console.log('\nYear-end batch')
@@ -639,7 +636,7 @@ await check('a stale mirror refreshes from Airtable with only names and team lin
   const [sample] = await must(admin.from('approvals_players').select('*').not('airtable_rec_id', 'like', 'recTEST%').limit(1))
   assert.deepEqual(
     Object.keys(sample).sort(),
-    ['airtable_rec_id', 'full_name', 'id', 'is_active', 'synced_at', 'team_airtable_rec_ids', 'team_name'].sort(),
+    ['airtable_rec_id', 'full_name', 'id', 'is_active', 'synced_at', 'team_airtable_rec_ids'].sort(),
   )
   assert.ok(sample.team_airtable_rec_ids.length > 0)
 })
