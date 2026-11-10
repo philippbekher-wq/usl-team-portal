@@ -14,7 +14,6 @@ drop table if exists public.approvals_sponsors;
 drop table if exists public.approvals_sync_state;
 drop table if exists public.approvals_players;
 drop table if exists public.approvals_material_types;
-drop table if exists public.approvals_organization_members;
 drop table if exists public.approvals_organizations;
 drop table if exists public.approvals_leagues;
 
@@ -28,6 +27,4 @@ drop type if exists public.approvals_platform_control;
 drop type if exists public.approvals_product_kind;
 drop type if exists public.approvals_media_type;
 drop type if exists public.approvals_verification_status;
-drop type if exists public.approvals_member_role;
 drop type if exists public.approvals_org_track;
-drop type if exists public.approvals_org_type;

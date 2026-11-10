@@ -117,35 +117,6 @@ export type Database = {
         }
         Relationships: []
       }
-      approvals_organization_members: {
-        Row: {
-          created_at: string
-          organization_id: string
-          role: Database["public"]["Enums"]["approvals_member_role"]
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          organization_id: string
-          role?: Database["public"]["Enums"]["approvals_member_role"]
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          organization_id?: string
-          role?: Database["public"]["Enums"]["approvals_member_role"]
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approvals_organization_members_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "approvals_organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       approvals_organizations: {
         Row: {
           created_at: string
@@ -153,9 +124,8 @@ export type Database = {
           league_id: string | null
           name: string
           org_code: string
-          org_type: Database["public"]["Enums"]["approvals_org_type"]
           streamlined_fee_paid: boolean
-          team_airtable_rec_id: string | null
+          team_airtable_rec_id: string
           track: Database["public"]["Enums"]["approvals_org_track"]
           updated_at: string
         }
@@ -165,9 +135,8 @@ export type Database = {
           league_id?: string | null
           name: string
           org_code: string
-          org_type: Database["public"]["Enums"]["approvals_org_type"]
           streamlined_fee_paid?: boolean
-          team_airtable_rec_id?: string | null
+          team_airtable_rec_id: string
           track?: Database["public"]["Enums"]["approvals_org_track"]
           updated_at?: string
         }
@@ -177,9 +146,8 @@ export type Database = {
           league_id?: string | null
           name?: string
           org_code?: string
-          org_type?: Database["public"]["Enums"]["approvals_org_type"]
           streamlined_fee_paid?: boolean
-          team_airtable_rec_id?: string | null
+          team_airtable_rec_id?: string
           track?: Database["public"]["Enums"]["approvals_org_track"]
           updated_at?: string
         }
@@ -201,7 +169,6 @@ export type Database = {
           is_active: boolean
           synced_at: string
           team_airtable_rec_ids: string[]
-          team_name: string | null
         }
         Insert: {
           airtable_rec_id: string
@@ -210,7 +177,6 @@ export type Database = {
           is_active?: boolean
           synced_at?: string
           team_airtable_rec_ids?: string[]
-          team_name?: string | null
         }
         Update: {
           airtable_rec_id?: string
@@ -219,7 +185,6 @@ export type Database = {
           is_active?: boolean
           synced_at?: string
           team_airtable_rec_ids?: string[]
-          team_name?: string | null
         }
         Relationships: []
       }
@@ -340,19 +305,16 @@ export type Database = {
           player_id: string
           player_name_snapshot: string
           submission_id: string
-          team_name_snapshot: string | null
         }
         Insert: {
           player_id: string
           player_name_snapshot: string
           submission_id: string
-          team_name_snapshot?: string | null
         }
         Update: {
           player_id?: string
           player_name_snapshot?: string
           submission_id?: string
-          team_name_snapshot?: string | null
         }
         Relationships: [
           {
@@ -422,7 +384,6 @@ export type Database = {
           licensee: string | null
           material_type_code: string
           media_type: Database["public"]["Enums"]["approvals_media_type"]
-          org_type: Database["public"]["Enums"]["approvals_org_type"]
           organization_id: string
           platform_control: Database["public"]["Enums"]["approvals_platform_control"][]
           player_timestamps: string | null
@@ -464,7 +425,6 @@ export type Database = {
           licensee?: string | null
           material_type_code: string
           media_type: Database["public"]["Enums"]["approvals_media_type"]
-          org_type: Database["public"]["Enums"]["approvals_org_type"]
           organization_id: string
           platform_control?: Database["public"]["Enums"]["approvals_platform_control"][]
           player_timestamps?: string | null
@@ -506,7 +466,6 @@ export type Database = {
           licensee?: string | null
           material_type_code?: string
           media_type?: Database["public"]["Enums"]["approvals_media_type"]
-          org_type?: Database["public"]["Enums"]["approvals_org_type"]
           organization_id?: string
           platform_control?: Database["public"]["Enums"]["approvals_platform_control"][]
           player_timestamps?: string | null
@@ -691,9 +650,7 @@ export type Database = {
       approvals_decision: "approved" | "changes_requested" | "rejected"
       approvals_flag: "unsupported_file_type" | "template" | "product_giveaway"
       approvals_media_type: "graphic" | "video" | "product_mockup"
-      approvals_member_role: "submitter"
       approvals_org_track: "standard" | "streamlined"
-      approvals_org_type: "club" | "league"
       approvals_platform_control: "club" | "league" | "third_party"
       approvals_product_kind:
         | "neither"
@@ -846,9 +803,7 @@ export const Constants = {
       approvals_decision: ["approved", "changes_requested", "rejected"],
       approvals_flag: ["unsupported_file_type", "template", "product_giveaway"],
       approvals_media_type: ["graphic", "video", "product_mockup"],
-      approvals_member_role: ["submitter"],
       approvals_org_track: ["standard", "streamlined"],
-      approvals_org_type: ["club", "league"],
       approvals_platform_control: ["club", "league", "third_party"],
       approvals_product_kind: [
         "neither",

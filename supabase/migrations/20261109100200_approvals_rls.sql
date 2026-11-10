@@ -8,7 +8,6 @@
 
 alter table public.approvals_leagues enable row level security;
 alter table public.approvals_organizations enable row level security;
-alter table public.approvals_organization_members enable row level security;
 alter table public.approvals_material_types enable row level security;
 alter table public.approvals_players enable row level security;
 alter table public.approvals_sync_state enable row level security;
@@ -28,7 +27,6 @@ alter table public.approvals_id_counters enable row level security;
 revoke all on
   public.approvals_leagues,
   public.approvals_organizations,
-  public.approvals_organization_members,
   public.approvals_material_types,
   public.approvals_players,
   public.approvals_sync_state,
@@ -46,7 +44,6 @@ from public, anon, authenticated;
 grant select on
   public.approvals_leagues,
   public.approvals_organizations,
-  public.approvals_organization_members,
   public.approvals_material_types,
   public.approvals_players,
   public.approvals_sponsors,
@@ -62,7 +59,6 @@ to authenticated;
 grant all on
   public.approvals_leagues,
   public.approvals_organizations,
-  public.approvals_organization_members,
   public.approvals_material_types,
   public.approvals_players,
   public.approvals_sync_state,
@@ -92,11 +88,7 @@ create policy "Users read their own organization"
   on public.approvals_organizations for select to authenticated
   using (id = (select public.approvals_current_org_id()));
 
-create policy "Users read their own membership"
-  on public.approvals_organization_members for select to authenticated
-  using (user_id = (select auth.uid()));
-
--- Clubs see their roster; the league can search everyone.
+-- A club sees only its own roster.
 create policy "Users read their roster"
   on public.approvals_players for select to authenticated
   using (
@@ -104,7 +96,7 @@ create policy "Users read their roster"
       select 1
         from public.approvals_organizations o
        where o.id = (select public.approvals_current_org_id())
-         and (o.org_type = 'league' or o.team_airtable_rec_id = any (team_airtable_rec_ids))
+         and o.team_airtable_rec_id = any (team_airtable_rec_ids)
     )
   );
 

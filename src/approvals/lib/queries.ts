@@ -14,24 +14,6 @@ function useUserId() {
   return session?.user.id
 }
 
-/**
- * Whether the user has a club team, which decides if the compensation tab applies.
- * Asks public.teams directly (RLS returns only the caller's own team), so the answer
- * is there straight away instead of waiting on the slower Airtable team summary.
- */
-export function useHasTeam() {
-  const userId = useUserId()
-  return useQuery({
-    queryKey: ['approvals', 'has-team', userId],
-    enabled: !!userId,
-    queryFn: async () => {
-      const { data, error } = await db.from('teams').select('id').limit(1)
-      if (error) throw error
-      return data.length > 0
-    },
-  })
-}
-
 export function useOrganization() {
   const userId = useUserId()
   return useQuery({
@@ -40,7 +22,7 @@ export function useOrganization() {
     queryFn: async () => {
       const { data, error } = await db
         .from('approvals_organizations')
-        .select('id, org_type, name, org_code, track, league:approvals_leagues(name)')
+        .select('id, name, org_code, track, league:approvals_leagues(name)')
         .maybeSingle()
       if (error) throw error
       return data
@@ -91,29 +73,19 @@ export function useAffiliates(organizationId: string | undefined) {
   })
 }
 
-export type RosterPlayer = { id: string; full_name: string; team_name: string | null }
-
-/** The API returns at most 1,000 rows at a time, and the league can see more than that. */
-const ROSTER_PAGE_SIZE = 1000
-
+/** The club's own active players; RLS hides every other club's. */
 export function useRoster(organizationId: string | undefined) {
   return useQuery({
     queryKey: ['approvals', 'roster', organizationId],
     enabled: !!organizationId,
     queryFn: async () => {
-      const players: RosterPlayer[] = []
-      for (let from = 0; ; from += ROSTER_PAGE_SIZE) {
-        const { data, error } = await db
-          .from('approvals_players')
-          .select('id, full_name, team_name')
-          .eq('is_active', true)
-          .order('full_name')
-          .order('id')
-          .range(from, from + ROSTER_PAGE_SIZE - 1)
-        if (error) throw error
-        players.push(...data)
-        if (data.length < ROSTER_PAGE_SIZE) return players
-      }
+      const { data, error } = await db
+        .from('approvals_players')
+        .select('id, full_name')
+        .eq('is_active', true)
+        .order('full_name')
+      if (error) throw error
+      return data
     },
   })
 }

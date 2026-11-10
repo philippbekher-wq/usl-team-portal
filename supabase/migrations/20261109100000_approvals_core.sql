@@ -9,9 +9,7 @@
 -- Picklists. Material type is a lookup table instead, because that list is
 -- still open with the client and must be editable without a deploy.
 -- ---------------------------------------------------------------------------
-create type public.approvals_org_type as enum ('club', 'league');
 create type public.approvals_org_track as enum ('standard', 'streamlined');
-create type public.approvals_member_role as enum ('submitter');
 create type public.approvals_verification_status as enum ('unverified', 'verified');
 create type public.approvals_media_type as enum ('graphic', 'video', 'product_mockup');
 create type public.approvals_product_kind as enum ('neither', 'licensed_product', 'giveaway_premium');
@@ -38,7 +36,9 @@ create type public.approvals_flag as enum ('unsupported_file_type', 'template', 
 create type public.approvals_counter_kind as enum ('submission', 'template');
 
 -- ---------------------------------------------------------------------------
--- Organizations and who belongs to them
+-- Organizations: clubs only. A club's login is public.teams.auth_user_id,
+-- resolved live (see approvals_org_id_for_user) and deliberately not copied
+-- here, so Make.com reattaches apply immediately.
 -- ---------------------------------------------------------------------------
 create table public.approvals_leagues (
   id         uuid primary key default gen_random_uuid(),
@@ -53,39 +53,20 @@ insert into public.approvals_leagues (name) values
 
 create table public.approvals_organizations (
   id                   uuid primary key default gen_random_uuid(),
-  org_type             public.approvals_org_type not null,
   name                 text not null,
   org_code             text not null unique check (org_code ~ '^[A-Z0-9]{2,5}$'),
   league_id            uuid references public.approvals_leagues (id),
   track                public.approvals_org_track not null default 'standard',
   streamlined_fee_paid boolean not null default false,
-  -- The club's public.teams row, by its stable Airtable id. Null for the league.
-  team_airtable_rec_id text unique,
+  -- The club's public.teams row, by its stable Airtable id.
+  team_airtable_rec_id text not null unique,
   created_at           timestamptz not null default now(),
-  updated_at           timestamptz not null default now(),
-  constraint approvals_org_club_has_team
-    check ((org_type = 'club') = (team_airtable_rec_id is not null))
+  updated_at           timestamptz not null default now()
 );
 
 create trigger approvals_organizations_updated_at
   before update on public.approvals_organizations
   for each row execute procedure extensions.moddatetime(updated_at);
-
-insert into public.approvals_organizations (org_type, name, org_code)
-values ('league', 'USL', 'USL');
-
--- Explicit links only: league users and any extra club submitters. A club's
--- main login is resolved live from public.teams.auth_user_id and is deliberately
--- not copied here, so Make.com reattaches apply immediately.
-create table public.approvals_organization_members (
-  user_id         uuid primary key references auth.users (id) on delete cascade,
-  organization_id uuid not null references public.approvals_organizations (id) on delete cascade,
-  role            public.approvals_member_role not null default 'submitter',
-  created_at      timestamptz not null default now()
-);
-
-create index approvals_org_members_org_idx
-  on public.approvals_organization_members (organization_id);
 
 -- ---------------------------------------------------------------------------
 -- Reference data for the form
@@ -112,7 +93,6 @@ create table public.approvals_players (
   id                    uuid primary key default gen_random_uuid(),
   airtable_rec_id       text not null unique,
   full_name             text not null,
-  team_name             text,
   team_airtable_rec_ids text[] not null default '{}',
   is_active             boolean not null default true,
   synced_at             timestamptz not null default now()
@@ -158,8 +138,7 @@ create table public.approvals_submissions (
   submission_code            text not null unique,
   organization_id            uuid not null references public.approvals_organizations (id),
   season_year                integer not null,
-  org_type                   public.approvals_org_type not null,
-  league_id                  uuid references public.approvals_leagues (id),
+  league_id                 uuid references public.approvals_leagues (id),
   submitted_by               uuid references auth.users (id) on delete set null,
   submitted_by_email         text not null,
   received_at                timestamptz not null default now(),
@@ -251,12 +230,11 @@ create table public.approvals_submission_sponsors (
 create index approvals_submission_sponsors_sponsor_idx
   on public.approvals_submission_sponsors (sponsor_id);
 
--- Name snapshots keep old submissions accurate after a rename or a transfer.
+-- The name snapshot keeps old submissions accurate after a player is renamed.
 create table public.approvals_submission_players (
   submission_id        uuid not null references public.approvals_submissions (id) on delete cascade,
   player_id            uuid not null references public.approvals_players (id),
   player_name_snapshot text not null,
-  team_name_snapshot   text,
   primary key (submission_id, player_id)
 );
 create index approvals_submission_players_player_idx

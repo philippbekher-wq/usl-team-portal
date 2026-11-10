@@ -5,8 +5,8 @@ import { TeamCrest } from '@/components/portal/TeamCrest'
 import type { Organization } from '@/approvals/lib/queries'
 
 /**
- * Matches TeamSidebar for users with no team, such as league users. It has no
- * compensation figures, because those belong to a club's team record.
+ * Matches TeamSidebar, for when the Airtable team summary can't load. Built from
+ * the club's approvals record only, so it has no compensation figures.
  */
 export function OrgSidebar({ org }: { org: Organization | null | undefined }) {
   return (
@@ -25,7 +25,7 @@ export function OrgSidebar({ org }: { org: Organization | null | undefined }) {
           <h2 className="mt-4 text-[1.75rem] font-bold leading-tight">{org.name}</h2>
           <Badge variant="accent" className="mt-2">
             <Trophy className="h-3.5 w-3.5" />
-            {org.league?.name ?? (org.org_type === 'league' ? 'League' : 'Club')}
+            {org.league?.name ?? 'Club'}
           </Badge>
         </div>
       )}

@@ -20,9 +20,6 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024
 /** Season year and displayed dates follow this zone. Reply-by is stored as an exact instant. */
 export const APPROVALS_TIME_ZONE = 'America/New_York'
 
-/** Spec section 7.7: whether an organization's other submitters get a copy. */
-export const COPY_OTHER_SUBMITTERS = false
-
 const SUPPORTED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'pdf', 'mp4']
 const INDEX_EXTENSIONS = ['xlsx', 'csv']
 
@@ -36,7 +33,6 @@ const MAX_LIST = 100
 // Picklists (values match the Postgres enums)
 // ---------------------------------------------------------------------------
 
-export type OrgType = 'club' | 'league'
 export type MediaType = 'graphic' | 'video' | 'product_mockup'
 export type ProductKind = 'neither' | 'licensed_product' | 'giveaway_premium'
 export type PlatformControl = 'club' | 'league' | 'third_party'
@@ -62,20 +58,11 @@ export const PRODUCT_KINDS: { value: ProductKind; label: string }[] = [
   { value: 'giveaway_premium', label: 'Giveaway / Premium' },
 ]
 
-const THIRD_PARTY_LABEL = 'A third party or licensed affiliate, outside our direct control'
-
-export const PLATFORM_CONTROL_OPTIONS: Record<OrgType, { value: PlatformControl; label: string }[]> = {
-  club: [
-    { value: 'club', label: 'Our club (own social, website, app, stadium, etc.)' },
-    { value: 'league', label: 'The league (USL)' },
-    { value: 'third_party', label: THIRD_PARTY_LABEL },
-  ],
-  league: [
-    { value: 'league', label: 'The league (own platforms)' },
-    { value: 'club', label: 'A club' },
-    { value: 'third_party', label: THIRD_PARTY_LABEL },
-  ],
-}
+export const PLATFORM_CONTROL_OPTIONS: { value: PlatformControl; label: string }[] = [
+  { value: 'club', label: 'Our club (own social, website, app, stadium, etc.)' },
+  { value: 'league', label: 'The league (USL)' },
+  { value: 'third_party', label: 'A third party or licensed affiliate, outside our direct control' },
+]
 
 export const USAGE_CHANNELS: { value: UsageChannel; label: string }[] = [
   { value: 'social_media', label: 'Social media' },
@@ -292,7 +279,7 @@ export function normalizeSubmission(raw: unknown): SubmissionInput {
 // Validation
 // ---------------------------------------------------------------------------
 
-export function validateSubmission(input: SubmissionInput, orgType: OrgType): FieldErrors {
+export function validateSubmission(input: SubmissionInput): FieldErrors {
   const errors: FieldErrors = {}
 
   if (!MEDIA_TYPES.some((m) => m.value === input.mediaType)) errors.mediaType = 'Choose a media type.'
@@ -311,7 +298,7 @@ export function validateSubmission(input: SubmissionInput, orgType: OrgType): Fi
     if (!input.licensee) errors.licensee = 'Enter the licensee or manufacturer.'
     if (!isDate(input.distributionDate)) errors.distributionDate = 'Choose the distribution date.'
   } else {
-    const allowed = PLATFORM_CONTROL_OPTIONS[orgType].map((o) => o.value)
+    const allowed = PLATFORM_CONTROL_OPTIONS.map((o) => o.value)
     if (input.platformControl.length === 0 || input.platformControl.some((p) => !allowed.includes(p))) {
       errors.platformControl = 'Choose at least one.'
     }

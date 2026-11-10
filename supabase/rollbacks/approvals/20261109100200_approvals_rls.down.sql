@@ -3,7 +3,6 @@
 drop policy if exists "Signed-in users read leagues" on public.approvals_leagues;
 drop policy if exists "Signed-in users read material types" on public.approvals_material_types;
 drop policy if exists "Users read their own organization" on public.approvals_organizations;
-drop policy if exists "Users read their own membership" on public.approvals_organization_members;
 drop policy if exists "Users read their roster" on public.approvals_players;
 drop policy if exists "Users read their organization's sponsors" on public.approvals_sponsors;
 drop policy if exists "Users read verified or own affiliates" on public.approvals_affiliates;

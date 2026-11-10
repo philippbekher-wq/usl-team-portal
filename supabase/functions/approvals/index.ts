@@ -25,7 +25,6 @@ import {
   isUuid,
   normalizeBatch,
   normalizeSubmission,
-  type OrgType,
   parseStagedPath,
   SERVER_FIELD_ERRORS,
   type StagedFile,
@@ -40,7 +39,7 @@ const ROSTER_MAX_AGE = '6 hours'
 const ROSTER_FORCED_MAX_AGE = '5 minutes'
 
 type Caller = { userId: string; email: string }
-type Organization = { id: string; org_code: string; org_type: OrgType; name: string }
+type Organization = { id: string; org_code: string; name: string }
 
 const portalUrl = () =>
   `${Deno.env.get('APPROVALS_PORTAL_URL') ?? 'https://team.uslplayers.org'}/approvals`
@@ -64,7 +63,7 @@ async function getOrganization(admin: SupabaseClient, userId: string): Promise<O
   if (!orgId) return json({ error: 'org_not_provisioned' }, 403)
   const { data, error: orgError } = await admin
     .from('approvals_organizations')
-    .select('id, org_code, org_type, name')
+    .select('id, org_code, name')
     .eq('id', orgId)
     .single()
   if (orgError) throw orgError
@@ -199,7 +198,7 @@ async function handleSubmit(req: Request, admin: SupabaseClient, caller: Caller)
     summary = data
   } else {
     const input = normalizeSubmission(body?.input)
-    const errors = validateSubmission(input, org.org_type)
+    const errors = validateSubmission(input)
     if (Object.keys(errors).length > 0) return json({ error: 'validation', fields: errors }, 422)
 
     const files = []

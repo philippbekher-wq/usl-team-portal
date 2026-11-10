@@ -116,7 +116,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   }, [queryClient])
 
   const candidate = useMemo(() => ({ ...input, stagedFiles: uploads.staged }), [input, uploads.staged])
-  const clientErrors = useMemo(() => validateSubmission(candidate, org.org_type), [candidate, org.org_type])
+  const clientErrors = useMemo(() => validateSubmission(candidate), [candidate])
 
   const errorFor = (key: FieldKey): string | undefined => {
     if (serverErrors[key]) return serverErrors[key]
@@ -217,15 +217,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   const isProduct = input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium'
   const isNeither = input.productKind === 'neither'
   const usedLocked = alreadyUsedLocked(input)
-  const rosterOptions = useMemo(
-    () =>
-      (roster.data ?? []).map((p) => ({
-        id: p.id,
-        label: p.full_name,
-        hint: org.org_type === 'league' ? p.team_name : null,
-      })),
-    [roster.data, org.org_type],
-  )
+  const rosterOptions = useMemo(() => (roster.data ?? []).map((p) => ({ id: p.id, label: p.full_name })), [roster.data])
   const sponsorOptions = useMemo(
     () => (sponsors.data ?? []).map((s) => ({ id: s.id, label: s.name, hint: s.status === 'unverified' ? 'Unverified' : null })),
     [sponsors.data],
@@ -346,7 +338,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
             <Field label="Who controls the platform where it will appear?" required error={errorFor('platformControl')}>
               <CheckboxGroup
                 values={input.platformControl}
-                options={PLATFORM_CONTROL_OPTIONS[org.org_type]}
+                options={PLATFORM_CONTROL_OPTIONS}
                 onChange={(values) => set('platformControl', values)}
                 invalid={!!errorFor('platformControl')}
               />
@@ -500,7 +492,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
           required
           help={
             <span>
-              {org.org_type === 'league' ? 'Search every player in the league.' : "Search your club's roster."}{' '}
+              Search your club&apos;s roster.{' '}
               <span className="whitespace-nowrap">
                 Someone missing?{' '}
                 <Button
@@ -527,7 +519,6 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
             searchPlaceholder="Search by name…"
             emptyText="No players found."
             loading={roster.isPending}
-            minSearchLength={org.org_type === 'league' ? 2 : 0}
             invalid={!!errorFor('playerIds')}
           />
         </Field>

@@ -30,8 +30,6 @@ type MultiComboboxProps = {
   invalid?: boolean
   /** Picking another option replaces the current one once this many are selected. */
   max?: number
-  /** Only list options after this many typed characters (for very long lists). */
-  minSearchLength?: number
   /** Free-typed names; omit to disallow them. */
   newNames?: string[]
   onNewNamesChange?: (names: string[]) => void
@@ -49,7 +47,6 @@ export function MultiCombobox({
   loading,
   invalid,
   max,
-  minSearchLength = 0,
   newNames,
   onNewNamesChange,
   createLabel,
@@ -59,11 +56,7 @@ export function MultiCombobox({
 
   const indexed = useMemo(() => options.map((o) => ({ ...o, key: searchKey(`${o.label} ${o.hint ?? ''}`) })), [options])
   const q = searchKey(query)
-  const tooShort = q.length < minSearchLength
-  const matches = useMemo(
-    () => (tooShort ? [] : indexed.filter((o) => o.key.includes(q)).slice(0, MAX_VISIBLE)),
-    [indexed, q, tooShort],
-  )
+  const matches = useMemo(() => indexed.filter((o) => o.key.includes(q)).slice(0, MAX_VISIBLE), [indexed, q])
 
   const selected = useMemo(() => {
     const byId = new Map(options.map((o) => [o.id, o]))
@@ -134,14 +127,10 @@ export function MultiCombobox({
             <CommandList>
               {loading ? (
                 <div className="py-6 text-center text-sm text-muted-foreground">Loading…</div>
-              ) : tooShort ? (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  Type at least {minSearchLength} letters to search.
-                </div>
               ) : (
                 !canCreate && <CommandEmpty>{emptyText}</CommandEmpty>
               )}
-              {!tooShort && !loading && (
+              {!loading && (
                 <CommandGroup>
                   {matches.map((option) => (
                     <CommandItem key={option.id} value={option.id} onSelect={() => toggle(option.id)}>

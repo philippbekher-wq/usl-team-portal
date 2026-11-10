@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card'
 import { TeamSidebar } from '@/components/portal/TeamSidebar'
 import { OrgSidebar } from '@/approvals/components/OrgSidebar'
 import PortalTabs from '@/approvals/components/PortalTabs'
-import { useHasTeam, useOrganization, type Organization } from '@/approvals/lib/queries'
+import { useOrganization, type Organization } from '@/approvals/lib/queries'
 import { FullPageSpinner, useAuth } from '@/lib/auth'
 import { useTeamSummary } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -30,7 +30,10 @@ function EmptyState({ icon, title, children }: { icon: React.ReactNode; title: s
   )
 }
 
-/** The dashboard's own sidebar, for users with a club team. */
+/**
+ * The dashboard's own sidebar. If the Airtable team summary can't load, a plain
+ * one stands in, because the form itself doesn't depend on Airtable.
+ */
 function ClubSidebar({ org }: { org: Organization | null | undefined }) {
   const summary = useTeamSummary()
   return summary.isError ? <OrgSidebar org={org} /> : <TeamSidebar team={summary.data} />
@@ -40,10 +43,9 @@ function ClubSidebar({ org }: { org: Organization | null | undefined }) {
 export function ApprovalsLayout() {
   const { session, signOut } = useAuth()
   const organization = useOrganization()
-  const hasTeam = useHasTeam()
   const org = organization.data
 
-  if (organization.isPending || hasTeam.isPending) return <FullPageSpinner />
+  if (organization.isPending) return <FullPageSpinner />
 
   // Sub-views. "My submissions" and the approved library will join these later.
   const subViews = [
@@ -53,7 +55,7 @@ export function ApprovalsLayout() {
 
   return (
     <div className="min-h-screen">
-      {hasTeam.data ? <ClubSidebar org={org} /> : <OrgSidebar org={org} />}
+      <ClubSidebar org={org} />
 
       <main className="pl-80">
         <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">

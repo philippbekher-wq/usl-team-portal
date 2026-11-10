@@ -9,9 +9,9 @@
 -- ---------------------------------------------------------------------------
 -- Who is this user?
 -- ---------------------------------------------------------------------------
--- An explicit member row wins (league users, extra submitters); otherwise the
--- club comes live from public.teams.auth_user_id. Mirrors the "most recently
--- updated link wins" rule in supabase/functions/_shared/team.ts.
+-- Clubs only: the club comes live from public.teams.auth_user_id, so a login
+-- without a team has no organization. Mirrors the "most recently updated link
+-- wins" rule in supabase/functions/_shared/team.ts.
 create function public.approvals_org_id_for_user(p_user_id uuid)
 returns uuid
 language sql
@@ -19,17 +19,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(
-    (select m.organization_id
-       from public.approvals_organization_members m
-      where m.user_id = p_user_id),
-    (select o.id
-       from public.teams t
-       join public.approvals_organizations o on o.team_airtable_rec_id = t.airtable_rec_id
-      where t.auth_user_id = p_user_id
-      order by t.updated_at desc
-      limit 1)
-  );
+  select o.id
+    from public.teams t
+    join public.approvals_organizations o on o.team_airtable_rec_id = t.airtable_rec_id
+   where t.auth_user_id = p_user_id
+   order by t.updated_at desc
+   limit 1;
 $$;
 
 -- Helpers for RLS policies; they only ever answer about the caller.
@@ -214,7 +209,7 @@ begin
     end if;
   end if;
 
-  -- Players: real, active rows, and on this club's roster unless it's the league.
+  -- Players: real, active rows on this club's roster.
   select coalesce(array_agg(distinct value::uuid), '{}')
     into v_player_ids from jsonb_array_elements_text(coalesce(p_payload -> 'playerIds', '[]'));
   if cardinality(v_player_ids) = 0 then
@@ -224,7 +219,7 @@ begin
     select count(*) from public.approvals_players p
      where p.id = any(v_player_ids)
        and p.is_active
-       and (v_org.org_type = 'league' or v_org.team_airtable_rec_id = any(p.team_airtable_rec_ids))
+       and v_org.team_airtable_rec_id = any(p.team_airtable_rec_ids)
   ) <> cardinality(v_player_ids) then
     raise exception 'players_invalid' using errcode = 'P0001';
   end if;
@@ -355,7 +350,7 @@ begin
 
   -- 8. Write it all.
   insert into public.approvals_submissions (
-    submission_code, organization_id, season_year, org_type, league_id,
+    submission_code, organization_id, season_year, league_id,
     submitted_by, submitted_by_email, received_at,
     media_type, video_length_seconds, player_timestamps,
     product_kind, product_type, estimated_quantity, licensee, distribution_date, distribution_event,
@@ -363,7 +358,7 @@ begin
     is_template, already_used, material_type_code,
     prior_submission_id, version, track, reply_by, status, flags, idempotency_key
   ) values (
-    v_code, v_org.id, v_year, v_org.org_type, v_org.league_id,
+    v_code, v_org.id, v_year, v_org.league_id,
     p_user_id, p_user_email, v_received,
     (p_payload ->> 'mediaType')::public.approvals_media_type,
     (p_payload ->> 'videoLengthSeconds')::integer,
@@ -390,8 +385,8 @@ begin
   insert into public.approvals_submission_affiliates (submission_id, affiliate_id)
   select v_submission_id, x from unnest(v_affiliate_ids) x;
 
-  insert into public.approvals_submission_players (submission_id, player_id, player_name_snapshot, team_name_snapshot)
-  select v_submission_id, p.id, p.full_name, p.team_name
+  insert into public.approvals_submission_players (submission_id, player_id, player_name_snapshot)
+  select v_submission_id, p.id, p.full_name
     from public.approvals_players p
    where p.id = any(v_player_ids);
 

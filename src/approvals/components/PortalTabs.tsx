@@ -1,13 +1,16 @@
 import { useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 
-import { useHasTeam } from '@/approvals/lib/queries'
 import { peekReturnTo } from '@/approvals/lib/returnTo'
 import { cn } from '@/lib/utils'
 
-/** The portal's top-level tabs. Users without a team only have the approvals tab. */
+const TABS = [
+  { to: '/', label: 'Compensation overview', end: true },
+  { to: '/approvals', label: 'Image Rights Approvals', end: false },
+]
+
+/** The portal's top-level tabs. */
 export default function PortalTabs() {
-  const hasTeam = useHasTeam().data === true
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -17,14 +20,9 @@ export default function PortalTabs() {
     if (returnTo && location.pathname === '/') navigate(returnTo, { replace: true })
   }, [location.pathname, navigate])
 
-  const tabs = [
-    ...(hasTeam ? [{ to: '/', label: 'Compensation overview', end: true }] : []),
-    { to: '/approvals', label: 'Image Rights Approvals', end: false },
-  ]
-
   return (
     <nav aria-label="Portal" className="mx-auto flex max-w-[1440px] gap-6 px-10">
-      {tabs.map((tab) => (
+      {TABS.map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}

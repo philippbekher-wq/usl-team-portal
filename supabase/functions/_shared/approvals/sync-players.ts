@@ -9,7 +9,6 @@ import { first, listRecords, TABLES, VIEWS } from '../airtable.ts'
 const FIELDS = {
   name: 'Full Name',
   team: 'Current Team',
-  teamName: 'Current Team Name',
 } as const
 
 const BATCH_SIZE = 500
@@ -32,11 +31,9 @@ export async function syncPlayers(admin: SupabaseClient) {
     const name = first<string>(record.fields[FIELDS.name])?.trim()
     if (!name) return []
     const teams = record.fields[FIELDS.team]
-    const teamNames = record.fields[FIELDS.teamName]
     return [{
       airtable_rec_id: record.id,
       full_name: name,
-      team_name: Array.isArray(teamNames) && teamNames.length ? teamNames.join(', ') : null,
       team_airtable_rec_ids: Array.isArray(teams) ? (teams as string[]) : [],
       is_active: true,
       synced_at: startedAt,
