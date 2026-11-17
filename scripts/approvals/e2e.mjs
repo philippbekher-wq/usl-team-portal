@@ -5,7 +5,7 @@
 //   node --env-file=.env.local scripts/approvals/e2e.mjs
 //   node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown
 //
-// Needs FEATURE_APPROVALS=true on the function. Leave RESEND_API_KEY unset on it
+// Needs FEATURE_APPROVALS=true on the function. Set APPROVALS_EMAIL_DISABLED=true
 // for these runs unless testing delivery: a run creates around 60 submissions.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -15,6 +15,7 @@ import { createClient } from '@supabase/supabase-js'
 import { admin, setup, signIn } from './test-fixtures.mjs'
 
 const { VITE_SUPABASE_URL: URL_, VITE_SUPABASE_PUBLISHABLE_KEY: ANON } = process.env
+const functionBase = process.env.APPROVALS_TEST_FUNCTION_URL ?? `${URL_}/functions/v1/approvals`
 const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric' }).format(new Date()))
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -32,7 +33,7 @@ async function must(promise) {
 }
 
 async function call(user, route, body) {
-  const res = await fetch(`${URL_}/functions/v1/approvals/${route}`, {
+  const res = await fetch(`${functionBase}/${route}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${user.session.access_token}`,

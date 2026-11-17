@@ -198,11 +198,23 @@ export function batchEmail(summary: BatchSummary, portalUrl: string) {
 
 /** True if Resend accepted the message. Never throws: an email problem must not fail a submission. */
 export async function sendEmail(to: string, message: { subject: string; html: string; text: string }) {
+  // Keep bulk test runs silent. This affects approvals mail only, not Auth SMTP.
+  if (Deno.env.get('APPROVALS_EMAIL_DISABLED') === 'true') return false
+
   const apiKey = Deno.env.get('RESEND_API_KEY')
   const from = Deno.env.get('APPROVALS_EMAIL_FROM')
   if (!apiKey || !from) {
     console.log('approvals email not configured; not sending', message.subject)
     return false
+  }
+  // A test redirect replaces every recipient, including the staff copy.
+  const redirectTo = Deno.env.get('APPROVALS_EMAIL_REDIRECT_TO')?.trim()
+  const notificationEmail = Deno.env.get('APPROVALS_NOTIFICATION_EMAIL')?.trim()
+  const recipients = {
+    to: [redirectTo || to],
+    ...(!redirectTo && notificationEmail && notificationEmail.toLowerCase() !== to.toLowerCase()
+      ? { bcc: [notificationEmail] }
+      : {}),
   }
   // Resend rate-limits per second, so a brief retry rides out a busy moment.
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
@@ -210,7 +222,7 @@ export async function sendEmail(to: string, message: { subject: string; html: st
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [to], ...message }),
+        body: JSON.stringify({ from, ...message, ...recipients }),
       })
       if (res.ok) return true
       const detail = await res.text()

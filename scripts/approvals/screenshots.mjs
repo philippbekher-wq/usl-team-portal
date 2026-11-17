@@ -14,7 +14,7 @@ import { chromium } from 'playwright'
 import { admin, TEST_USERS } from './test-fixtures.mjs'
 
 const out = process.argv[2] ?? 'screenshots/approvals'
-const base = 'http://localhost:5173'
+const base = process.env.APPROVALS_TEST_BASE_URL ?? 'http://localhost:5173'
 const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric' }).format(new Date()))
 mkdirSync(out, { recursive: true })
 
@@ -52,6 +52,16 @@ async function open(width, height = 900) {
   await page.route('**/auth/v1/otp**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
   )
+  // Optionally exercise a local copy of the Edge Function against the same DB.
+  // Never fall back to the deployed mailer when a local request fails.
+  if (process.env.APPROVALS_TEST_FUNCTION_URL) {
+    const functionBase = process.env.APPROVALS_TEST_FUNCTION_URL
+    await page.route('**/functions/v1/approvals/**', async (route) => {
+      const action = new URL(route.request().url()).pathname.split('/').pop()
+      const response = await route.fetch({ url: `${functionBase}/${action}` })
+      await route.fulfill({ response })
+    })
+  }
   return { page, close: () => context.close() }
 }
 

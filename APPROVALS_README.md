@@ -22,6 +22,9 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 | `FEATURE_APPROVALS` | Edge secret | `true` enables the function; anything else returns 404. The server kill switch |
 | `RESEND_API_KEY` | Edge secret | Confirmation emails. Without it, submissions still work and the user is told no email was sent |
 | `APPROVALS_EMAIL_FROM` | Edge secret | Sender on the verified Resend domain, e.g. `USL Team Portal <no-reply@mail.uslplayers.org>` |
+| `APPROVALS_NOTIFICATION_EMAIL` | Edge secret | Optional USLPA staff address, BCC'd on submission and year-end receipts |
+| `APPROVALS_EMAIL_REDIRECT_TO` | Edge secret | Test override: replaces the submitter recipient and suppresses the staff BCC; all approvals email goes only to this address |
+| `APPROVALS_EMAIL_DISABLED` | Edge secret | `true` suppresses all approvals email during bulk tests; submissions still succeed |
 | `APPROVALS_PORTAL_URL` | Edge secret | Base URL for the link in emails, e.g. `https://team.uslplayers.org` |
 
 The function also uses the existing `AIRTABLE_TOKEN` and `AIRTABLE_BASE_ID` secrets to refresh the player mirror.
@@ -62,6 +65,7 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 
 ```bash
 node --test scripts/approvals/rules.test.ts                                   # field rules
+node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs setup
 node --env-file=.env.local scripts/approvals/e2e.mjs                          # IDs, tracks, RLS, storage
@@ -70,9 +74,11 @@ node --env-file=.env.local scripts/approvals/screenshots.mjs                  # 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown       # removes all test data
 ```
 
-- Unset `RESEND_API_KEY` on the function before running `e2e.mjs`, because a run creates about 60 submissions.
+- Set `APPROVALS_EMAIL_DISABLED=true` on the function before running `e2e.mjs`, because a run creates about 60 submissions. For a limited delivery test, set `APPROVALS_EMAIL_REDIRECT_TO` to your test inbox before setting `APPROVALS_EMAIL_DISABLED=false`. The redirect also suppresses staff BCC. These settings do not change Auth SMTP; the test scripts mint login codes without sending sign-in emails.
 - Run teardown between runs of `screenshots.mjs`.
 - If Playwright can't find its browser, set `CHROME_EXE` to an already-downloaded Chromium.
+- Set `APPROVALS_TEST_BASE_URL` if the test frontend is running somewhere other than `http://localhost:5173`.
+- Set `APPROVALS_TEST_FUNCTION_URL` to test a local approvals function against the configured database. Both `e2e.mjs` and `screenshots.mjs` direct approvals calls there; database reads, authentication, and uploads still use `VITE_SUPABASE_URL`.
 - Test users and organizations are temporary. Setup links each test login to an unlinked test team (`Testing team 3`, `Testing team 2`, `Testing Team`) and stops if one is already linked. Teardown only clears links it made itself.
 
 ## Going live
@@ -107,7 +113,7 @@ Merging or not, the code is the easy part. These steps also remove what lives on
 6. **Remove the function and its secrets:**
    ```bash
    supabase functions delete approvals
-   supabase secrets unset FEATURE_APPROVALS RESEND_API_KEY APPROVALS_EMAIL_FROM APPROVALS_PORTAL_URL
+   supabase secrets unset FEATURE_APPROVALS RESEND_API_KEY APPROVALS_EMAIL_FROM APPROVALS_PORTAL_URL APPROVALS_NOTIFICATION_EMAIL APPROVALS_EMAIL_REDIRECT_TO APPROVALS_EMAIL_DISABLED
    ```
    `RESEND_API_KEY` here is only the function's copy. Sign-in emails use the separate Auth SMTP settings.
 7. **Remove the code:**
