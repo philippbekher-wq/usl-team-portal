@@ -427,3 +427,6 @@ verify_jwt = true
 
 [functions.league-players]
 verify_jwt = true
+
+[functions.approvals]
+verify_jwt = true

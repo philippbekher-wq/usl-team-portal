@@ -1,0 +1,25 @@
+import type { Organization } from '@/approvals/lib/queries'
+import { useAuth } from '@/lib/auth'
+
+function Item({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+    </div>
+  )
+}
+
+/** Who this submission is from. It comes from the account, so it isn't editable. */
+export function OrgSummary({ org }: { org: Organization }) {
+  const { session } = useAuth()
+  return (
+    <section aria-label="Submitting as" className="rounded-2xl border bg-secondary/40 p-5">
+      <dl className="grid grid-cols-3 gap-6">
+        <Item label="Club" value={org.name} />
+        <Item label="League" value={org.league?.name ?? '—'} />
+        <Item label="Submitter" value={session?.user.email ?? ''} />
+      </dl>
+    </section>
+  )
+}

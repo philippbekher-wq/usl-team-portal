@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { AlertTriangle, ChevronRight, Lock, LogOut, UserX } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,11 @@ import { PlayersTable } from '@/components/portal/PlayersTable'
 import { TeamSidebar } from '@/components/portal/TeamSidebar'
 import { useAuth } from '@/lib/auth'
 import { FunctionError, useTeamSummary, type TeamSummary } from '@/lib/queries'
+
+// Image Rights Approvals tab bar. With the flag off this is null, so none of it
+// ships and this page renders exactly as it did before the feature.
+const PortalTabs =
+  import.meta.env.VITE_FEATURE_APPROVALS === 'true' ? lazy(() => import('@/approvals/components/PortalTabs')) : null
 
 function StatusScreen({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   const { signOut } = useAuth()
@@ -101,6 +106,11 @@ function DashboardView({ team, email }: { team: TeamSummary | undefined; email: 
               </div>
             </div>
           </div>
+          {PortalTabs && (
+            <Suspense fallback={null}>
+              <PortalTabs />
+            </Suspense>
+          )}
         </header>
 
         <div className="relative isolate">
