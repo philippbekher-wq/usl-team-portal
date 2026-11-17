@@ -66,6 +66,7 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 ```bash
 node --test scripts/approvals/rules.test.ts                                   # field rules
 node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
+node --env-file=.env.local scripts/approvals/navigation.mjs                  # persistent sidebar, navigation and auth; no submissions or emails
 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs setup
 node --env-file=.env.local scripts/approvals/e2e.mjs                          # IDs, tracks, RLS, storage

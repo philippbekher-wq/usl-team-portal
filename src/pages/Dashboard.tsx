@@ -1,21 +1,14 @@
-import { lazy, Suspense, type ReactNode } from 'react'
-import { AlertTriangle, ChevronRight, Lock, LogOut, UserX } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AlertTriangle, LogOut, UserX } from 'lucide-react'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { LeagueHistogramChart } from '@/components/portal/LeagueHistogramChart'
 import { ConfidentialWatermark } from '@/components/portal/ConfidentialWatermark'
 import { PlayersTable } from '@/components/portal/PlayersTable'
-import { TeamSidebar } from '@/components/portal/TeamSidebar'
 import { useAuth } from '@/lib/auth'
-import { FunctionError, useTeamSummary, type TeamSummary } from '@/lib/queries'
-
-// Image Rights Approvals tab bar. With the flag off this is null, so none of it
-// ships and this page renders exactly as it did before the feature.
-const PortalTabs =
-  import.meta.env.VITE_FEATURE_APPROVALS === 'true' ? lazy(() => import('@/approvals/components/PortalTabs')) : null
+import { usePortalTeam } from '@/lib/portal'
+import { FunctionError, type TeamSummary } from '@/lib/queries'
 
 function StatusScreen({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   const { signOut } = useAuth()
@@ -40,7 +33,7 @@ function StatusScreen({ icon, title, children }: { icon: ReactNode; title: strin
 // table are still mock data.
 export function Dashboard() {
   const { session } = useAuth()
-  const summary = useTeamSummary()
+  const summary = usePortalTeam()
   const email = session?.user.email ?? ''
 
   if (summary.error instanceof FunctionError && summary.error.code === 'no_team') {
@@ -62,92 +55,44 @@ export function Dashboard() {
     )
   }
 
-  return <DashboardView team={summary.data} email={email} />
+  return <DashboardView team={summary.data} />
 }
 
-// USL seasons run within a calendar year, so the current year is the season.
-const season = new Date().getFullYear()
-
-function DashboardView({ team, email }: { team: TeamSummary | undefined; email: string }) {
-  const { signOut } = useAuth()
-
+function DashboardView({ team }: { team: TeamSummary | undefined }) {
   return (
-    <div className="min-h-screen">
-      <TeamSidebar team={team} />
+    <div className="relative isolate">
+      <ConfidentialWatermark />
 
-      <main className="pl-80">
-        <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-10">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-              <a href="#" className="text-muted-foreground transition-smooth hover:text-foreground">
-                Teams
-              </a>
-              <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
-              {team ? (
-                <span className="font-medium">{team.name}</span>
-              ) : (
-                <Skeleton className="h-4 w-32" />
-              )}
-            </nav>
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary" className="tabular-nums">
-                Season {season}
-              </Badge>
-              <Badge variant="confidential">
-                <Lock className="h-3 w-3" />
-                Confidential
-              </Badge>
-              <div className="ml-2 flex items-center gap-1 border-l pl-3">
-                <span className="text-sm text-muted-foreground">{email}</span>
-                <Button variant="ghost" size="sm" onClick={signOut}>
-                  <LogOut />
-                  Sign out
-                </Button>
-              </div>
-            </div>
-          </div>
-          {PortalTabs && (
-            <Suspense fallback={null}>
-              <PortalTabs />
-            </Suspense>
-          )}
-        </header>
-
-        <div className="relative isolate">
-          <ConfidentialWatermark />
-
-          <div className="mx-auto max-w-[1440px] space-y-8 px-10 py-10">
-            <div className="space-y-2">
-              <h1 className="text-4xl font-bold">Compensation overview</h1>
-              <p className="max-w-2xl text-muted-foreground">
-                League-wide distribution of monthly compensation across the {team?.league ?? 'league'}. The band
-                containing your club&apos;s average is highlighted.
-              </p>
-            </div>
-
-            <section className="grid gap-6 xl:grid-cols-2">
-              <LeagueHistogramChart
-                metric="base_compensation"
-                title="Base Compensation"
-                teamName={team?.name ?? ''}
-                teamAverage={team?.averageBaseCompensation ?? null}
-              />
-              <LeagueHistogramChart
-                metric="salary"
-                title="Salary"
-                teamName={team?.name ?? ''}
-                teamAverage={team?.averageSalary ?? null}
-              />
-            </section>
-
-            <PlayersTable teamName={team?.name ?? ''} />
-
-            <footer className="pb-4 text-center text-xs text-muted-foreground">
-              Confidential · For authorized club personnel only
-            </footer>
-          </div>
+      <div className="mx-auto max-w-[1440px] space-y-8 px-10 py-10">
+        <div className="space-y-2">
+          <h1 className="text-4xl font-bold">Compensation overview</h1>
+          <p className="max-w-2xl text-muted-foreground">
+            League-wide distribution of monthly compensation across the {team?.league ?? 'league'}. The band
+            containing your club&apos;s average is highlighted.
+          </p>
         </div>
-      </main>
+
+        <section className="grid gap-6 xl:grid-cols-2">
+          <LeagueHistogramChart
+            metric="base_compensation"
+            title="Base Compensation"
+            teamName={team?.name ?? ''}
+            teamAverage={team?.averageBaseCompensation ?? null}
+          />
+          <LeagueHistogramChart
+            metric="salary"
+            title="Salary"
+            teamName={team?.name ?? ''}
+            teamAverage={team?.averageSalary ?? null}
+          />
+        </section>
+
+        <PlayersTable teamName={team?.name ?? ''} />
+
+        <footer className="pb-4 text-center text-xs text-muted-foreground">
+          Confidential · For authorized club personnel only
+        </footer>
+      </div>
     </div>
   )
 }
