@@ -58,7 +58,7 @@ function row(label: string, value: string) {
   </tr>`
 }
 
-function layout(input: { title: string; preview: string; heading: string; intro: string; highlight: string; body: string; portalUrl: string; portalName?: string; linkLabel?: string }) {
+function layout(input: { title: string; preview: string; heading: string; intro: string; highlight: string; body: string; portalUrl?: string; portalName?: string; linkLabel?: string }) {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -97,15 +97,15 @@ function layout(input: { title: string; preview: string; heading: string; intro:
               </td>
             </tr>
             <tr>
-              <td style="padding:20px 32px 8px;">
+              <td style="padding:20px 32px ${input.portalUrl ? '8px' : '32px'};">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${input.body}</table>
               </td>
             </tr>
-            <tr>
+            ${input.portalUrl && input.linkLabel ? `<tr>
               <td style="padding:16px 32px 32px;font-size:14px;line-height:1.6;">
-                <a href="${escapeHtml(input.portalUrl)}" style="color:#214e8c;font-weight:600;">${escapeHtml(input.linkLabel ?? 'View Image Rights Approvals in the Team Portal')}</a>
+                <a href="${escapeHtml(input.portalUrl)}" style="color:#214e8c;font-weight:600;">${escapeHtml(input.linkLabel)}</a>
               </td>
-            </tr>
+            </tr>` : ''}
             <tr>
               <td style="background-color:#fdecec;padding:14px 32px;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#d22b2b;">
                 Confidential &middot; For authorized personnel only
@@ -122,7 +122,7 @@ function layout(input: { title: string; preview: string; heading: string; intro:
 </html>`
 }
 
-export function submissionEmail(summary: SubmissionSummary, portalUrl: string) {
+export function submissionEmail(summary: SubmissionSummary) {
   const deadline = summary.replyBy ? formatDeadline(summary.replyBy) : null
   const code = escapeHtml(summary.submissionCode)
   const highlight = `<span style="font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:24px;line-height:1;font-weight:700;letter-spacing:1px;color:#0b1f3a;">${code}</span>
@@ -153,7 +153,6 @@ export function submissionEmail(summary: SubmissionSummary, portalUrl: string) {
     intro: 'The USLPA has your submission. Keep this ID for your records.',
     highlight,
     body: rows,
-    portalUrl,
   })
   const text = [
     `Submission received: ${summary.submissionCode}`,
@@ -166,13 +165,11 @@ export function submissionEmail(summary: SubmissionSummary, portalUrl: string) {
     `Players: ${summary.players.join(', ')}`,
     `Track: ${TRACK_LABELS[summary.track]}`,
     `Received: ${formatDeadline(summary.receivedAt)}`,
-    '',
-    `Team Portal: ${portalUrl}`,
   ].join('\n')
   return { subject, html, text }
 }
 
-export function batchEmail(summary: BatchSummary, portalUrl: string) {
+export function batchEmail(summary: BatchSummary) {
   const subject = `Year-end batch received: ${summary.orgName} ${summary.seasonYear}`
   const highlight = `<span style="font-size:18px;line-height:1.3;font-weight:700;color:#0b1f3a;">${escapeHtml(summary.orgName)} &middot; ${summary.seasonYear}</span>
     <p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#62708a;">Received ${escapeHtml(formatDeadline(summary.submittedAt))}</p>`
@@ -183,7 +180,6 @@ export function batchEmail(summary: BatchSummary, portalUrl: string) {
     intro: 'The USLPA has your year-end batch and will import the items from your index sheet.',
     highlight,
     body: [row('Folder', summary.folderUrl), row('Index sheet', summary.indexFileName)].join(''),
-    portalUrl,
   })
   const text = [
     subject,
@@ -191,8 +187,6 @@ export function batchEmail(summary: BatchSummary, portalUrl: string) {
     `Folder: ${summary.folderUrl}`,
     `Index sheet: ${summary.indexFileName}`,
     `Received: ${formatDeadline(summary.submittedAt)}`,
-    '',
-    `Team Portal: ${portalUrl}`,
   ].join('\n')
   return { subject, html, text }
 }

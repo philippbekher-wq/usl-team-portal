@@ -43,8 +43,6 @@ const ROSTER_FORCED_MAX_AGE = '5 minutes'
 type Caller = { userId: string; email: string }
 type Organization = { id: string; org_code: string; name: string }
 
-const portalUrl = () =>
-  `${Deno.env.get('APPROVALS_PORTAL_URL') ?? 'https://team.uslplayers.org'}/approvals`
 const reviewPortalUrl = () =>
   Deno.env.get('REVIEW_PORTAL_URL') ?? 'https://uslpa-review-portal-yegb4.ondigitalocean.app'
 
@@ -201,7 +199,7 @@ async function handleSubmit(req: Request, admin: SupabaseClient, caller: Caller)
     'approvals_submissions',
     summary.id,
     summary.submittedByEmail,
-    submissionEmail(summary, portalUrl()),
+    submissionEmail(summary),
   )
   const staffNotificationSent = await notifyStaff(
     admin,
@@ -283,7 +281,7 @@ async function handleBatch(req: Request, admin: SupabaseClient, caller: Caller) 
     'approvals_year_end_batches',
     summary.id,
     summary.submittedByEmail,
-    batchEmail(summary, `${portalUrl()}/year-end`),
+    batchEmail(summary),
   )
   const staffNotificationSent = await notifyStaff(
     admin,

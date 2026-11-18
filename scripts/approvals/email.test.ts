@@ -104,11 +104,16 @@ const summary: SubmissionSummary = {
 }
 const reviewUrl = 'https://uslpa-review-portal-yegb4.ondigitalocean.app'
 
-test('team receipt and USLPA notification have different links and messages', () => {
-  const receipt = submissionEmail(summary, 'https://team.uslplayers.org/approvals')
+test('team receipt omits portal links and USLPA notification keeps its direct review link', () => {
+  const receipt = submissionEmail(summary)
   const notice = staffSubmissionEmail(summary, `${reviewUrl}/`)
   const link = `${reviewUrl}/submissions/${summary.id}`
-  assert.match(receipt.html, /href="https:\/\/team.uslplayers.org\/approvals"/)
+  assert.ok(!receipt.html.includes('<a '))
+  assert.ok(!receipt.html.includes('https://team.uslplayers.org'))
+  assert.ok(!receipt.text.includes('https://team.uslplayers.org'))
+  assert.ok(!receipt.text.includes('Team Portal:'))
+  assert.ok(receipt.html.includes(summary.submissionCode))
+  assert.ok(receipt.text.includes('USLPA reply by:'))
   assert.ok(!receipt.html.includes(reviewUrl))
   assert.equal(notice.subject, 'New submission: DCP-2026-001')
   assert.ok(notice.html.includes(`href="${link}"`))
@@ -140,9 +145,11 @@ test('year-end staff notification links to the review batch queue', () => {
     submittedByEmail: summary.submittedByEmail, confirmationEmailSentAt: null,
     orgCode: summary.orgCode, orgName: summary.orgName,
   }
-  const receipt = batchEmail(batch, 'https://team.uslplayers.org/approvals/year-end')
+  const receipt = batchEmail(batch)
   const notice = staffBatchEmail(batch, `${reviewUrl}/`)
-  assert.ok(receipt.html.includes('https://team.uslplayers.org/approvals/year-end'))
+  assert.ok(!receipt.html.includes('<a '))
+  assert.ok(!receipt.html.includes('https://team.uslplayers.org'))
+  assert.ok(!receipt.text.includes('https://team.uslplayers.org'))
   assert.ok(notice.html.includes(`href="${reviewUrl}/batches"`))
   assert.ok(notice.text.includes(batch.indexFileName))
   assert.ok(notice.text.includes(batch.folderUrl))

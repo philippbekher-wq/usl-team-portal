@@ -13,7 +13,7 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
-- **Emails:** the submitting team receives its own receipt. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
+- **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
 
 ## Environment variables
 
@@ -26,7 +26,7 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 | `REVIEW_PORTAL_URL` | Shared Edge secret | Base URL of the USLPA review portal; used for staff notification links |
 | `APPROVALS_EMAIL_REDIRECT_TO` | Edge secret | Optional bulk-test override: replaces all recipients of both receipts and staff notifications |
 | `APPROVALS_EMAIL_DISABLED` | Edge secret | `true` suppresses all approvals email during bulk tests; submissions still succeed |
-| `APPROVALS_PORTAL_URL` | Edge secret | Base URL for the link in emails, e.g. `https://team.uslplayers.org` |
+| `APPROVALS_PORTAL_URL` | Shared Edge secret | Team portal base URL for review decision/resubmission emails; intake receipts have no portal link |
 
 The function also uses the existing `AIRTABLE_TOKEN` and `AIRTABLE_BASE_ID` secrets to refresh the player mirror.
 
