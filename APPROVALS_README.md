@@ -13,6 +13,7 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
+- **Emails:** the submitting team receives its own receipt. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
 
 ## Environment variables
 
@@ -22,16 +23,18 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 | `FEATURE_APPROVALS` | Edge secret | `true` enables the function; anything else returns 404. The server kill switch |
 | `RESEND_API_KEY` | Edge secret | Confirmation emails. Without it, submissions still work and the user is told no email was sent |
 | `APPROVALS_EMAIL_FROM` | Edge secret | Sender on the verified Resend domain, e.g. `USL Team Portal <no-reply@mail.uslplayers.org>` |
-| `APPROVALS_NOTIFICATION_EMAIL` | Edge secret | Optional USLPA staff address, BCC'd on submission and year-end receipts |
-| `APPROVALS_EMAIL_REDIRECT_TO` | Edge secret | Test override: replaces the submitter recipient and suppresses the staff BCC; all approvals email goes only to this address |
+| `REVIEW_PORTAL_URL` | Shared Edge secret | Base URL of the USLPA review portal; used for staff notification links |
+| `APPROVALS_EMAIL_REDIRECT_TO` | Edge secret | Optional bulk-test override: replaces all recipients of both receipts and staff notifications |
 | `APPROVALS_EMAIL_DISABLED` | Edge secret | `true` suppresses all approvals email during bulk tests; submissions still succeed |
 | `APPROVALS_PORTAL_URL` | Edge secret | Base URL for the link in emails, e.g. `https://team.uslplayers.org` |
 
 The function also uses the existing `AIRTABLE_TOKEN` and `AIRTABLE_BASE_ID` secrets to refresh the player mirror.
 
+`APPROVALS_NOTIFICATION_EMAIL` is obsolete and no longer read. Staff recipients come from active review memberships and the corresponding Auth account emails. The separate review portal's decision/reminder test routing is not changed by team intake notifications.
+
 ## Schema and migrations
 
-Migrations are `supabase/migrations/20261109100*_approvals_*.sql`. Each has a rollback in `supabase/rollbacks/approvals/`. Everything has the `approvals_` prefix and is additive. Nothing has a foreign key to `public.teams`, so existing team writes can't be affected.
+Migrations are `supabase/migrations/*_approvals_*.sql`. Each has a rollback in `supabase/rollbacks/approvals/`. Everything has the `approvals_` prefix and is additive. Nothing has a foreign key to `public.teams`, so existing team writes can't be affected. `20261119120000_approvals_staff_notifications.sql` adds independent staff-notification timestamps to submissions and year-end batches without sending historical notifications.
 
 | Table | Holds |
 |---|---|
@@ -66,6 +69,7 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 ```bash
 node --test scripts/approvals/rules.test.ts                                   # field rules
 node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
+node --test scripts/approvals/delivery.test.ts                                # active staff, separate receipts, retry safety; no real email
 node --env-file=.env.local scripts/approvals/navigation.mjs                  # persistent sidebar, navigation and auth; no submissions or emails
 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs setup
@@ -75,7 +79,7 @@ node --env-file=.env.local scripts/approvals/screenshots.mjs                  # 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs teardown       # removes all test data
 ```
 
-- Set `APPROVALS_EMAIL_DISABLED=true` on the function before running `e2e.mjs`, because a run creates about 60 submissions. For a limited delivery test, set `APPROVALS_EMAIL_REDIRECT_TO` to your test inbox before setting `APPROVALS_EMAIL_DISABLED=false`. The redirect also suppresses staff BCC. These settings do not change Auth SMTP; the test scripts mint login codes without sending sign-in emails.
+- Set `APPROVALS_EMAIL_DISABLED=true` on the function before running `e2e.mjs`, because a run creates about 60 submissions. For a limited delivery test, set `APPROVALS_EMAIL_REDIRECT_TO` to your test inbox before setting `APPROVALS_EMAIL_DISABLED=false`. The redirect replaces both team and staff recipients. These settings do not change Auth SMTP; the test scripts mint login codes without sending sign-in emails.
 - Run teardown between runs of `screenshots.mjs`.
 - If Playwright can't find its browser, set `CHROME_EXE` to an already-downloaded Chromium.
 - Set `APPROVALS_TEST_BASE_URL` if the test frontend is running somewhere other than `http://localhost:5173`.
@@ -109,12 +113,12 @@ Merging or not, the code is the easy part. These steps also remove what lives on
    ```
 5. **Fix the migration history:**
    ```bash
-   supabase migration repair --status reverted 20261109100000 20261109100100 20261109100200 20261109100300 20261109100400
+   supabase migration repair --status reverted 20261109100000 20261109100100 20261109100200 20261109100300 20261109100400 20261119120000
    ```
 6. **Remove the function and its secrets:**
    ```bash
    supabase functions delete approvals
-   supabase secrets unset FEATURE_APPROVALS RESEND_API_KEY APPROVALS_EMAIL_FROM APPROVALS_PORTAL_URL APPROVALS_NOTIFICATION_EMAIL APPROVALS_EMAIL_REDIRECT_TO APPROVALS_EMAIL_DISABLED
+   supabase secrets unset FEATURE_APPROVALS RESEND_API_KEY APPROVALS_EMAIL_FROM APPROVALS_PORTAL_URL APPROVALS_EMAIL_REDIRECT_TO APPROVALS_EMAIL_DISABLED
    ```
    `RESEND_API_KEY` here is only the function's copy. Sign-in emails use the separate Auth SMTP settings.
 7. **Remove the code:**

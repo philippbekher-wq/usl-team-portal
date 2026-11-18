@@ -1,0 +1,2 @@
+alter table public.approvals_submissions drop column staff_notification_sent_at;
+alter table public.approvals_year_end_batches drop column staff_notification_sent_at;

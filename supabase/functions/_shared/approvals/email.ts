@@ -39,6 +39,7 @@ export type BatchSummary = {
 
 const SEND_ATTEMPTS = 3
 const RETRY_DELAY_MS = 700
+export type EmailMessage = { subject: string; html: string; text: string }
 
 const escapeHtml = (value: string) =>
   value
@@ -57,7 +58,7 @@ function row(label: string, value: string) {
   </tr>`
 }
 
-function layout(input: { title: string; preview: string; heading: string; intro: string; highlight: string; body: string; portalUrl: string }) {
+function layout(input: { title: string; preview: string; heading: string; intro: string; highlight: string; body: string; portalUrl: string; portalName?: string; linkLabel?: string }) {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -78,7 +79,7 @@ function layout(input: { title: string; preview: string; heading: string; intro:
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                   <tr><td style="width:28px;height:4px;background-color:#17aa8e;border-radius:2px;font-size:0;line-height:0;">&nbsp;</td></tr>
                 </table>
-                <p style="margin:14px 0 0;font-size:13px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffffff;">USL Team Portal</p>
+                <p style="margin:14px 0 0;font-size:13px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffffff;">${escapeHtml(input.portalName ?? 'USL Team Portal')}</p>
                 <p style="margin:4px 0 0;font-size:13px;color:#b9c6da;">Image Rights Approvals</p>
               </td>
             </tr>
@@ -102,7 +103,7 @@ function layout(input: { title: string; preview: string; heading: string; intro:
             </tr>
             <tr>
               <td style="padding:16px 32px 32px;font-size:14px;line-height:1.6;">
-                <a href="${escapeHtml(input.portalUrl)}" style="color:#214e8c;font-weight:600;">View Image Rights Approvals in the Team Portal</a>
+                <a href="${escapeHtml(input.portalUrl)}" style="color:#214e8c;font-weight:600;">${escapeHtml(input.linkLabel ?? 'View Image Rights Approvals in the Team Portal')}</a>
               </td>
             </tr>
             <tr>
@@ -112,7 +113,7 @@ function layout(input: { title: string; preview: string; heading: string; intro:
             </tr>
           </table>
           <p style="margin:20px 0 0;font-family:${FONT};font-size:12px;color:#8a96ab;">
-            Sent by USL Team Portal &middot; Please don&rsquo;t reply to this email.
+            Sent by ${escapeHtml(input.portalName ?? 'USL Team Portal')} &middot; Please don&rsquo;t reply to this email.
           </p>
         </td>
       </tr>
@@ -196,8 +197,71 @@ export function batchEmail(summary: BatchSummary, portalUrl: string) {
   return { subject, html, text }
 }
 
+/** Staff notifications have a review link, separate from the team's receipt. */
+export function staffSubmissionEmail(summary: SubmissionSummary, reviewPortalUrl: string): EmailMessage {
+  const portalUrl = `${reviewPortalUrl.replace(/\/+$/, '')}/submissions/${encodeURIComponent(summary.id)}`
+  const subject = `${summary.version > 1 ? 'Revised submission' : 'New submission'}: ${summary.submissionCode}`
+  const deadline = summary.replyBy ? formatDeadline(summary.replyBy) : 'No per-item deadline'
+  const details = [
+    ['Organization', summary.orgName],
+    ['Submitted by', summary.submittedByEmail],
+    ['Media type', mediaTypeLabel(summary.mediaType)],
+    ['Material type', summary.materialTypeLabel],
+    ['Sponsors', summary.sponsors.join(', ')],
+    ['Players', summary.players.join(', ')],
+    ['Track', TRACK_LABELS[summary.track]],
+    ['Version', String(summary.version)],
+    ['Received', formatDeadline(summary.receivedAt)],
+    ['Reply by', deadline],
+  ]
+  const html = layout({
+    title: subject,
+    preview: `${summary.orgName} submitted ${summary.submissionCode}.`,
+    heading: summary.version > 1 ? 'Revised submission received' : 'New submission received',
+    intro: 'A team has submitted materials. Open the submission in the USLPA review portal to view the details and files.',
+    highlight: `<strong>${escapeHtml(summary.submissionCode)}</strong>`,
+    body: details.map(([label, value]) => row(label, value)).join(''),
+    portalUrl,
+    portalName: 'USLPA Review Portal',
+    linkLabel: 'Review submission',
+  })
+  return {
+    subject,
+    html,
+    text: [subject, '', ...details.map(([label, value]) => `${label}: ${value}`), '', `Review submission: ${portalUrl}`].join('\n'),
+  }
+}
+
+export function staffBatchEmail(summary: BatchSummary, reviewPortalUrl: string): EmailMessage {
+  const portalUrl = `${reviewPortalUrl.replace(/\/+$/, '')}/batches`
+  const subject = `New year-end batch: ${summary.orgName} ${summary.seasonYear}`
+  const details = [
+    ['Organization', summary.orgName],
+    ['Submitted by', summary.submittedByEmail],
+    ['Season', String(summary.seasonYear)],
+    ['Folder', summary.folderUrl],
+    ['Index sheet', summary.indexFileName],
+    ['Received', formatDeadline(summary.submittedAt)],
+  ]
+  return {
+    subject,
+    html: layout({
+      title: subject,
+      preview: `${summary.orgName} submitted a year-end batch.`,
+      heading: 'New year-end batch received',
+      intro: 'A team has submitted a year-end folder and index sheet. Open Year-end batches in the USLPA review portal to review and import it.',
+      highlight: `<strong>${escapeHtml(summary.orgName)} &middot; ${summary.seasonYear}</strong>`,
+      body: details.map(([label, value]) => row(label, value)).join(''),
+      portalUrl,
+      portalName: 'USLPA Review Portal',
+      linkLabel: 'View year-end batches',
+    }),
+    text: [subject, '', ...details.map(([label, value]) => `${label}: ${value}`), '', `USLPA year-end batches: ${portalUrl}`].join('\n'),
+  }
+}
+
 /** True if Resend accepted the message. Never throws: an email problem must not fail a submission. */
-export async function sendEmail(to: string, message: { subject: string; html: string; text: string }) {
+export async function sendEmail(to: string | string[], message: EmailMessage, idempotencyKey?: string) {
   // Keep bulk test runs silent. This affects approvals mail only, not Auth SMTP.
   if (Deno.env.get('APPROVALS_EMAIL_DISABLED') === 'true') return false
 
@@ -207,22 +271,22 @@ export async function sendEmail(to: string, message: { subject: string; html: st
     console.log('approvals email not configured; not sending', message.subject)
     return false
   }
-  // A test redirect replaces every recipient, including the staff copy.
+  // A test redirect replaces all recipients for both kinds of message.
   const redirectTo = Deno.env.get('APPROVALS_EMAIL_REDIRECT_TO')?.trim()
-  const notificationEmail = Deno.env.get('APPROVALS_NOTIFICATION_EMAIL')?.trim()
-  const recipients = {
-    to: [redirectTo || to],
-    ...(!redirectTo && notificationEmail && notificationEmail.toLowerCase() !== to.toLowerCase()
-      ? { bcc: [notificationEmail] }
-      : {}),
-  }
+  const recipients = [...new Set((redirectTo ? [redirectTo] : typeof to === 'string' ? [to] : to)
+    .map((email) => email.trim().toLowerCase()).filter(Boolean))]
+  if (!recipients.length) return false
   // Resend rate-limits per second, so a brief retry rides out a busy moment.
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, ...message, ...recipients }),
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body: JSON.stringify({ from, ...message, to: recipients }),
       })
       if (res.ok) return true
       const detail = await res.text()

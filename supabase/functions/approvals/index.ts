@@ -14,10 +14,12 @@ import { corsHeaders, json } from '../_shared/http.ts'
 import {
   batchEmail,
   type BatchSummary,
-  sendEmail,
+  staffBatchEmail,
+  staffSubmissionEmail,
   submissionEmail,
   type SubmissionSummary,
 } from '../_shared/approvals/email.ts'
+import { notifyStaff, sendOnce } from '../_shared/approvals/delivery.ts'
 import {
   BUCKET,
   isIndexFile,
@@ -43,6 +45,8 @@ type Organization = { id: string; org_code: string; name: string }
 
 const portalUrl = () =>
   `${Deno.env.get('APPROVALS_PORTAL_URL') ?? 'https://team.uslplayers.org'}/approvals`
+const reviewPortalUrl = () =>
+  Deno.env.get('REVIEW_PORTAL_URL') ?? 'https://uslpa-review-portal-yegb4.ondigitalocean.app'
 
 // verify_jwt also accepts the public anon key, so require a real user.
 async function getCaller(req: Request): Promise<Caller | Response> {
@@ -119,37 +123,6 @@ async function moveSubmissionFiles(admin: SupabaseClient, summary: SubmissionSum
       .eq('id', file.id)
     if (updateError) console.error('approvals file path update failed', file.id, updateError)
   }
-}
-
-/**
- * Sends at most once: claims the "sent" timestamp first, so a retried request
- * can't send a second copy, and gives the claim back if sending fails.
- */
-async function sendOnce(
-  admin: SupabaseClient,
-  table: 'approvals_submissions' | 'approvals_year_end_batches',
-  id: string,
-  to: string,
-  message: { subject: string; html: string; text: string },
-) {
-  const claimedAt = new Date().toISOString()
-  const { data, error } = await admin
-    .from(table)
-    .update({ confirmation_email_sent_at: claimedAt })
-    .eq('id', id)
-    .is('confirmation_email_sent_at', null)
-    .select('id')
-  if (error) {
-    console.error('approvals email claim failed', error)
-    return false
-  }
-  if (!data.length) return true // already sent by an earlier attempt
-
-  const sent = await sendEmail(to, message)
-  if (!sent) {
-    await admin.from(table).update({ confirmation_email_sent_at: null }).eq('id', id)
-  }
-  return sent
 }
 
 /** Best effort, in the background: removes uploads abandoned in closed forms. */
@@ -230,6 +203,12 @@ async function handleSubmit(req: Request, admin: SupabaseClient, caller: Caller)
     summary.submittedByEmail,
     submissionEmail(summary, portalUrl()),
   )
+  const staffNotificationSent = await notifyStaff(
+    admin,
+    'approvals_submissions',
+    summary.id,
+    staffSubmissionEmail(summary, reviewPortalUrl()),
+  )
   sweepStagedFiles(admin, org.org_code)
 
   return json({
@@ -239,6 +218,7 @@ async function handleSubmit(req: Request, admin: SupabaseClient, caller: Caller)
     track: summary.track,
     version: summary.version,
     emailSent,
+    staffNotificationSent,
     unsupportedFiles: summary.files.filter((f) => f.isUnsupported).map((f) => f.fileName),
   })
 }
@@ -305,8 +285,14 @@ async function handleBatch(req: Request, admin: SupabaseClient, caller: Caller) 
     summary.submittedByEmail,
     batchEmail(summary, `${portalUrl()}/year-end`),
   )
+  const staffNotificationSent = await notifyStaff(
+    admin,
+    'approvals_year_end_batches',
+    summary.id,
+    staffBatchEmail(summary, reviewPortalUrl()),
+  )
 
-  return json({ id: summary.id, seasonYear: summary.seasonYear, submittedAt: summary.submittedAt, emailSent })
+  return json({ id: summary.id, seasonYear: summary.seasonYear, submittedAt: summary.submittedAt, emailSent, staffNotificationSent })
 }
 
 async function handleSyncPlayers(req: Request, admin: SupabaseClient, caller: Caller) {
