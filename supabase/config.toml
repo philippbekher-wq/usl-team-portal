@@ -242,11 +242,11 @@ port = 465
 user = "resend"
 pass = "env(RESEND_API_KEY)"
 admin_email = "env(AUTH_SENDER_EMAIL)"
-sender_name = "USL Team Portal"
+sender_name = "Account access"
 
 # Sign-in emails carry the 6-digit code ({{ .Token }}) instead of a link.
 [auth.email.template.magic_link]
-subject = "Your USL Team Portal sign-in code"
+subject = "Your sign-in code"
 content_path = "./supabase/templates/sign-in-code.html"
 
 # Uncomment to customize email template
