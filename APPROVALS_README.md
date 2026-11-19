@@ -13,6 +13,7 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
+- **Templates:** the template question applies to Graphic only. Video and Product mockup submissions ignore a stale template flag, allow multiple sponsors, and retain their ordinary already-used answer unless product/giveaway rules apply. The canonical intake RPC enforces the same graphic-only rule for track and deadline calculation.
 - **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
 
 ## Environment variables
@@ -71,6 +72,7 @@ node --test scripts/approvals/rules.test.ts                                   # 
 node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
 node --test scripts/approvals/delivery.test.ts                                # active staff, separate receipts, retry safety; no real email
 node --env-file=.env.local scripts/approvals/navigation.mjs                  # persistent sidebar, navigation and auth; no submissions or emails
+node --env-file=.env.local scripts/approvals/templates.mjs                   # graphic/video switching and sponsor rules; no submissions or emails
 
 node --env-file=.env.local scripts/approvals/test-fixtures.mjs setup
 node --env-file=.env.local scripts/approvals/e2e.mjs                          # IDs, tracks, RLS, storage
@@ -113,7 +115,7 @@ Merging or not, the code is the easy part. These steps also remove what lives on
    ```
 5. **Fix the migration history:**
    ```bash
-   supabase migration repair --status reverted 20261109100000 20261109100100 20261109100200 20261109100300 20261109100400 20261119120000
+   supabase migration repair --status reverted 20261109100000 20261109100100 20261109100200 20261109100300 20261109100400 20261119120000 20261119160000
    ```
 6. **Remove the function and its secrets:**
    ```bash

@@ -219,8 +219,11 @@ export const normalizeRevisionId = (value: string) => value.trim().toUpperCase()
  * Products, giveaways and templates must be approved first, so "already used"
  * doesn't apply to them.
  */
-export const alreadyUsedLocked = (input: Pick<SubmissionInput, 'productKind' | 'isTemplate'>) =>
-  input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium' || input.isTemplate === true
+export const isTemplateSubmission = (input: Pick<SubmissionInput, 'mediaType' | 'isTemplate'>) =>
+  input.mediaType === 'graphic' && input.isTemplate === true
+
+export const alreadyUsedLocked = (input: Pick<SubmissionInput, 'mediaType' | 'productKind' | 'isTemplate'>) =>
+  input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium' || isTemplateSubmission(input)
 
 // ---------------------------------------------------------------------------
 // Coercing untrusted request bodies
@@ -241,8 +244,9 @@ const nullableBoolean = (value: unknown) => (typeof value === 'boolean' ? value 
 
 export function normalizeSubmission(raw: unknown): SubmissionInput {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const mediaType = text(r.mediaType) as MediaType
   return {
-    mediaType: text(r.mediaType) as MediaType,
+    mediaType,
     videoLength: text(r.videoLength, 20),
     playerTimestamps: text(r.playerTimestamps),
     productKind: text(r.productKind) as ProductKind,
@@ -258,7 +262,7 @@ export function normalizeSubmission(raw: unknown): SubmissionInput {
     usageOther: text(r.usageOther),
     firstUseDate: text(r.firstUseDate, 10),
     runThroughDate: text(r.runThroughDate, 10),
-    isTemplate: nullableBoolean(r.isTemplate),
+    isTemplate: mediaType === 'graphic' ? nullableBoolean(r.isTemplate) : false,
     alreadyUsed: nullableBoolean(r.alreadyUsed),
     materialTypeCode: text(r.materialTypeCode, MAX_NAME),
     sponsorIds: strings(r.sponsorIds),
@@ -326,13 +330,13 @@ export function validateSubmission(input: SubmissionInput): FieldErrors {
     }
   }
 
-  if (input.isTemplate === null) errors.isTemplate = 'Choose one.'
+  if (input.mediaType === 'graphic' && input.isTemplate === null) errors.isTemplate = 'Choose one.'
   if (!alreadyUsedLocked(input) && input.alreadyUsed === null) errors.alreadyUsed = 'Choose one.'
   if (!input.materialTypeCode) errors.materialTypeCode = 'Choose a material type.'
 
   const sponsorCount = input.sponsorIds.length + input.newSponsorNames.length
   if (sponsorCount === 0) errors.sponsors = 'Add at least one sponsor.'
-  else if (input.isTemplate === true && sponsorCount > 1) errors.sponsors = 'A template is limited to one sponsor.'
+  else if (isTemplateSubmission(input) && sponsorCount > 1) errors.sponsors = 'A template is limited to one sponsor.'
   if (input.sponsorIds.some((id) => !isUuid(id))) errors.sponsors = 'Pick sponsors from the list.'
 
   if (input.playerIds.length === 0) errors.playerIds = 'Add at least one player.'
@@ -376,7 +380,7 @@ export function toStoredFields(input: SubmissionInput) {
     usageOther: isProduct ? null : input.usageOther || null,
     firstUseDate: isProduct ? null : input.firstUseDate,
     runThroughDate: isProduct ? null : input.runThroughDate || null,
-    isTemplate: input.isTemplate === true,
+    isTemplate: isTemplateSubmission(input),
     alreadyUsed: alreadyUsedLocked(input) ? false : input.alreadyUsed === true,
     materialTypeCode: input.materialTypeCode,
     sponsorIds: input.sponsorIds,

@@ -43,7 +43,7 @@ test('a complete submission has no errors', () => {
 
 test('an empty form reports every top-level required field', () => {
   const errors = validateSubmission(EMPTY_SUBMISSION)
-  for (const field of ['mediaType', 'productKind', 'isTemplate', 'alreadyUsed', 'materialTypeCode', 'sponsors', 'playerIds', 'files']) {
+  for (const field of ['mediaType', 'productKind', 'alreadyUsed', 'materialTypeCode', 'sponsors', 'playerIds', 'files']) {
     assert.ok(errors[field as keyof typeof errors], `${field} should be required`)
   }
 })
@@ -115,10 +115,10 @@ test('a template allows exactly one sponsor, counting new ones', () => {
 })
 
 test('already-used is locked for products and templates', () => {
-  assert.equal(alreadyUsedLocked({ productKind: 'neither', isTemplate: false }), false)
-  assert.equal(alreadyUsedLocked({ productKind: 'licensed_product', isTemplate: false }), true)
-  assert.equal(alreadyUsedLocked({ productKind: 'giveaway_premium', isTemplate: false }), true)
-  assert.equal(alreadyUsedLocked({ productKind: 'neither', isTemplate: true }), true)
+  assert.equal(alreadyUsedLocked(valid({ productKind: 'neither', isTemplate: false })), false)
+  assert.equal(alreadyUsedLocked(valid({ productKind: 'licensed_product', isTemplate: false })), true)
+  assert.equal(alreadyUsedLocked(valid({ productKind: 'giveaway_premium', isTemplate: false })), true)
+  assert.equal(alreadyUsedLocked(valid({ productKind: 'neither', isTemplate: true })), true)
   // Locked, so no answer is required.
   assert.equal(validateSubmission(valid({ isTemplate: true, alreadyUsed: null })).alreadyUsed, undefined)
 })
@@ -207,7 +207,7 @@ test('url checks', () => {
 test('untrusted bodies are coerced safely', () => {
   const input = normalizeSubmission({ mediaType: 5, isTemplate: 'yes', playerIds: ['a', 7, null], stagedFiles: [{ path: 3 }, null] })
   assert.equal(input.mediaType, '')
-  assert.equal(input.isTemplate, null)
+  assert.equal(input.isTemplate, false)
   assert.deepEqual(input.playerIds, ['a'])
   assert.deepEqual(input.stagedFiles, [])
   assert.doesNotThrow(() => normalizeSubmission(null))
@@ -219,4 +219,28 @@ test('year-end batch rules', () => {
   assert.ok(validateBatch({ folderUrl: 'nope', indexFile: null }).indexFile)
   assert.ok(validateBatch({ folderUrl: 'https://drive.google.com/x', indexFile: { path: 'p', name: 'a.pdf' } }).indexFile)
   assert.deepEqual(validateBatch({ folderUrl: 'https://drive.google.com/x', indexFile: { path: 'p', name: 'a.csv' } }), {})
+})
+
+test('only graphic submissions require a template answer', () => {
+  assert.ok(validateSubmission(valid({ isTemplate: null })).isTemplate)
+  for (const mediaType of ['video', 'product_mockup'] as const) {
+    const input = valid({ mediaType, isTemplate: null, videoLength: '1:30', playerTimestamps: '0:12' })
+    assert.deepEqual(validateSubmission(input), {})
+    assert.equal(normalizeSubmission(input).isTemplate, false)
+  }
+})
+
+test('a stale or forged template flag cannot restrict a video or change its usage answer', () => {
+  const video = valid({
+    mediaType: 'video', isTemplate: true, videoLength: '1:30', playerTimestamps: '0:12',
+    alreadyUsed: true, newSponsorNames: ['Another sponsor'],
+  })
+  assert.deepEqual(validateSubmission(video), {})
+  assert.equal(alreadyUsedLocked(video), false)
+  assert.equal(normalizeSubmission(video).isTemplate, false)
+  const stored = toStoredFields(video)
+  assert.equal(stored.isTemplate, false)
+  assert.equal(stored.alreadyUsed, true)
+  assert.deepEqual(stored.newSponsorNames, ['Another sponsor'])
+  assert.equal(validateSubmission({ ...video, alreadyUsed: null }).alreadyUsed, 'Choose one.')
 })

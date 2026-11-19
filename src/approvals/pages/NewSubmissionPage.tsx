@@ -26,6 +26,7 @@ import {
   EMPTY_SUBMISSION,
   formatDeadline,
   isHttpUrl,
+  isTemplateSubmission,
   MEDIA_TYPES,
   normalizeRevisionId,
   PLATFORM_CONTROL_OPTIONS,
@@ -95,12 +96,21 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   const scrollToError = useRef(false)
 
   const set = <K extends keyof SubmissionInput>(key: K, value: SubmissionInput[K]) => {
-    setInput((current) => ({ ...current, [key]: value }))
+    setInput((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'mediaType' ? { isTemplate: value === 'graphic' ? null : false } : {}),
+    }))
     touch(key)
     setServerErrors((current) => {
-      if (!current[key]) return current
+      if (!current[key] && key !== 'mediaType') return current
       const next = { ...current }
       delete next[key]
+      if (key === 'mediaType') {
+        delete next.isTemplate
+        delete next.sponsors
+        delete next.alreadyUsed
+      }
       return next
     })
   }
@@ -217,6 +227,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   const isProduct = input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium'
   const isNeither = input.productKind === 'neither'
   const usedLocked = alreadyUsedLocked(input)
+  const isTemplate = isTemplateSubmission(input)
   const rosterOptions = useMemo(() => (roster.data ?? []).map((p) => ({ id: p.id, label: p.full_name })), [roster.data])
   const sponsorOptions = useMemo(
     () => (sponsors.data ?? []).map((s) => ({ id: s.id, label: s.name, hint: s.status === 'unverified' ? 'Unverified' : null })),
@@ -416,16 +427,18 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
       </FormSection>
 
       <FormSection number={3} title="Approval details">
-        <Field label="Is this a template (same design, different players)?" required error={errorFor('isTemplate')}>
-          <ChoiceGroup
-            columns={2}
-            name="isTemplate"
-            value={toChoice(input.isTemplate)}
-            options={YES_NO('Yes, one sponsor only', 'No')}
-            onChange={(value) => set('isTemplate', value === 'yes')}
-            invalid={!!errorFor('isTemplate')}
-          />
-        </Field>
+        {input.mediaType === 'graphic' && (
+          <Field label="Is this a template (same design, different players)?" required error={errorFor('isTemplate')}>
+            <ChoiceGroup
+              columns={2}
+              name="isTemplate"
+              value={toChoice(input.isTemplate)}
+              options={YES_NO('Yes, one sponsor only', 'No')}
+              onChange={(value) => set('isTemplate', value === 'yes')}
+              invalid={!!errorFor('isTemplate')}
+            />
+          </Field>
+        )}
         <Field
           label="Has this already been used?"
           required={!usedLocked}
@@ -457,10 +470,10 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
 
       <FormSection number={4} title="Sponsors and players">
         <Field
-          label={input.isTemplate ? 'Sponsor' : 'Sponsor(s)'}
+          label={isTemplate ? 'Sponsor' : 'Sponsor(s)'}
           htmlFor="sponsors"
           required
-          help={input.isTemplate ? 'A template is limited to exactly one sponsor.' : undefined}
+          help={isTemplate ? 'A template is limited to exactly one sponsor.' : undefined}
           error={errorFor('sponsors')}
         >
           <MultiCombobox
@@ -477,11 +490,11 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
               touch('sponsors')
             }}
             createLabel={(name) => `Sponsor not listed: add “${name}”`}
-            placeholder={input.isTemplate ? 'Pick or add the sponsor' : 'Pick or add sponsors'}
+            placeholder={isTemplate ? 'Pick or add the sponsor' : 'Pick or add sponsors'}
             searchPlaceholder="Search, or type a sponsor that isn't listed…"
             emptyText="Type a sponsor's name to add it."
             loading={sponsors.isPending}
-            max={input.isTemplate ? 1 : undefined}
+            max={isTemplate ? 1 : undefined}
             invalid={!!errorFor('sponsors')}
           />
         </Field>
