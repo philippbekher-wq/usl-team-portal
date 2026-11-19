@@ -216,14 +216,14 @@ const REVISION_ID = /^[A-Z0-9]{2,5}-(?:T-)?\d{4}-\d{3,}$/
 export const normalizeRevisionId = (value: string) => value.trim().toUpperCase()
 
 /**
- * Products, giveaways and templates must be approved first, so "already used"
+ * Product mockups, products, giveaways and templates must be approved first, so "already used"
  * doesn't apply to them.
  */
 export const isTemplateSubmission = (input: Pick<SubmissionInput, 'mediaType' | 'isTemplate'>) =>
   input.mediaType === 'graphic' && input.isTemplate === true
 
 export const alreadyUsedLocked = (input: Pick<SubmissionInput, 'mediaType' | 'productKind' | 'isTemplate'>) =>
-  input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium' || isTemplateSubmission(input)
+  input.mediaType === 'product_mockup' || input.productKind === 'licensed_product' || input.productKind === 'giveaway_premium' || isTemplateSubmission(input)
 
 // ---------------------------------------------------------------------------
 // Coercing untrusted request bodies

@@ -114,11 +114,12 @@ test('a template allows exactly one sponsor, counting new ones', () => {
   assert.deepEqual(validateSubmission(valid({ isTemplate: true })), {})
 })
 
-test('already-used is locked for products and templates', () => {
+test('already-used is locked for product mockups, products and templates', () => {
   assert.equal(alreadyUsedLocked(valid({ productKind: 'neither', isTemplate: false })), false)
   assert.equal(alreadyUsedLocked(valid({ productKind: 'licensed_product', isTemplate: false })), true)
   assert.equal(alreadyUsedLocked(valid({ productKind: 'giveaway_premium', isTemplate: false })), true)
   assert.equal(alreadyUsedLocked(valid({ productKind: 'neither', isTemplate: true })), true)
+  assert.equal(alreadyUsedLocked(valid({ mediaType: 'product_mockup', productKind: 'neither', isTemplate: false })), true)
   // Locked, so no answer is required.
   assert.equal(validateSubmission(valid({ isTemplate: true, alreadyUsed: null })).alreadyUsed, undefined)
 })
@@ -243,4 +244,13 @@ test('a stale or forged template flag cannot restrict a video or change its usag
   assert.equal(stored.alreadyUsed, true)
   assert.deepEqual(stored.newSponsorNames, ['Another sponsor'])
   assert.equal(validateSubmission({ ...video, alreadyUsed: null }).alreadyUsed, 'Choose one.')
+})
+
+test('a product mockup cannot retain an already-used answer, even when Neither is selected', () => {
+  for (const alreadyUsed of [true, false, null]) {
+    const input = valid({ mediaType: 'product_mockup', productKind: 'neither', isTemplate: false, alreadyUsed })
+    assert.deepEqual(validateSubmission(input), {})
+    assert.equal(alreadyUsedLocked(input), true)
+    assert.equal(toStoredFields(input).alreadyUsed, false)
+  }
 })

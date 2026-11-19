@@ -443,12 +443,14 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
           label="Has this already been used?"
           required={!usedLocked}
           error={usedLocked ? undefined : errorFor('alreadyUsed')}
-          help={usedLocked ? 'Products, giveaways and templates need approval first.' : undefined}
+          help={input.mediaType === 'product_mockup'
+            ? 'Product mockups require approval before use. USLPA reply due within 5 days.'
+            : usedLocked ? 'Products, giveaways and templates need approval first.' : undefined}
         >
           <ChoiceGroup
             columns={2}
             name="alreadyUsed"
-            value={usedLocked ? '' : toChoice(input.alreadyUsed)}
+            value={usedLocked ? 'no' : toChoice(input.alreadyUsed)}
             options={YES_NO('Yes, already used', 'No, seeking approval before use')}
             onChange={(value) => set('alreadyUsed', value === 'yes')}
             disabled={usedLocked}

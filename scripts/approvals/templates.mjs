@@ -1,4 +1,4 @@
-// Checks conditional template rules without creating submissions or sending mail.
+// Checks template/video and product-mockup routing fields without submissions or mail.
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
@@ -72,15 +72,28 @@ try {
   const layout = []
   for (const [width, height] of [[1440, 1000], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    await page.screenshot({ path: `${out}/${width}-video.png`, fullPage: true })
+    await page.screenshot({ path: `${out}/${width}-video.png`, fullPage: true, animations: 'disabled' })
     // Record existing portal layout issues separately from template behavior.
     layout.push(await page.evaluate(() => ({ viewport: innerWidth, pageWidth: document.documentElement.scrollWidth })))
     assert.equal(await templateChoices.count(), 0)
     assert.equal(await alreadyUsed.isEnabled(), true)
   }
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await choose(/^Product mockup\b/)
+  await page.waitForFunction(() => document.querySelector('input[name="alreadyUsed"]').disabled)
+  assert.equal(await alreadyUsed.isDisabled(), true)
+  assert.equal(await alreadyUsed.isChecked(), false)
+  assert.equal(await page.getByRole('radio', { name: 'No, seeking approval before use', exact: true }).isChecked(), true)
+  assert.equal(await templateChoices.count(), 0)
+  assert.equal(await page.getByText('Product mockups require approval before use. USLPA reply due within 5 days.', { exact: true }).isVisible(), true)
+  for (const [width, height] of [[1440, 1000], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.screenshot({ path: `${out}/${width}-product-mockup.png`, fullPage: true, animations: 'disabled' })
+    assert.equal(await alreadyUsed.isDisabled(), true)
+  }
   assert.deepEqual(errors, [])
   assert.deepEqual(writes, [])
-  console.log(JSON.stringify({ templateHiddenForVideo: true, staleTemplateCleared: true, alreadyUsedEnabled: true, multipleSponsorsAllowed: true, layout, screenshots: out, submissionsCreated: 0, emailsSent: 0 }))
+  console.log(JSON.stringify({ templateHiddenForVideo: true, staleTemplateCleared: true, videoAlreadyUsedEnabled: true, multipleSponsorsAllowed: true, mockupAlreadyUsedDisabled: true, mockupPreapprovalSelected: true, layout, screenshots: out, submissionsCreated: 0, emailsSent: 0 }))
 } catch (error) {
   if (page) await page.screenshot({ path: `${out}/failure.png`, fullPage: true }).catch(() => {})
   throw error
