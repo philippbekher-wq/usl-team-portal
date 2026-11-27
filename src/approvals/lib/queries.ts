@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 
 import { db } from '@/approvals/lib/db'
@@ -6,9 +7,10 @@ import type { BatchFieldErrors, FieldErrors, SubmissionInput, BatchInput, Track 
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { usePortalAccess } from '@/lib/portal-access'
+import type { TeamSubmissionDetail, TeamSubmissionItem } from '@/approvals/lib/submissions'
 
-// Reads go straight to Postgres, limited by RLS to the caller's own organization.
-// Writes go through the "approvals" Edge Function.
+// Form lookups use Postgres RLS. Dashboard reads and all writes go through the
+// "approvals" Edge Function, which resolves the caller's assigned organization.
 
 function useUserId() {
   const { session } = useAuth()
@@ -128,6 +130,7 @@ async function callApprovals<T>(route: string, body: unknown): Promise<T> {
 }
 
 export type SubmissionResult = {
+  id?: string
   submissionCode: string
   receivedAt: string
   replyBy: string | null
@@ -147,3 +150,34 @@ export const submitBatch = (idempotencyKey: string, input: BatchInput) =>
 
 /** Refreshes the player mirror if it's stale. The server decides whether anything runs. */
 export const syncPlayers = (force = false) => callApprovals<{ synced: boolean }>('sync-players', { force })
+
+async function readApprovals<T>(path: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>(`approvals/${path}`, { method: 'GET' })
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const body = await error.context.json().catch(() => null)
+      throw new ApprovalsError(body?.error ?? 'unknown')
+    }
+    throw new ApprovalsError('network')
+  }
+  return data!
+}
+function useApprovalRead<T>(key: string[], path: string, orgId: string) {
+  const userId = useUserId()
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: ['approvals', ...key, userId, orgId],
+    enabled: !!userId && !!orgId,
+    queryFn: () => readApprovals<T>(path),
+    staleTime: 10_000, refetchInterval: 30_000, refetchOnWindowFocus: true,
+    retry: (count, error) => !(error instanceof ApprovalsError && ['not_found', 'bad_request', 'access_denied', 'unauthorized', 'org_not_provisioned'].includes(error.code)) && count < 1,
+  })
+  useEffect(() => {
+    if (query.error instanceof ApprovalsError && ['access_denied', 'unauthorized', 'org_not_provisioned'].includes(query.error.code))
+      void client.invalidateQueries({ queryKey: ['portal-access'] })
+  }, [client, query.error])
+  return query
+}
+export const useTeamSubmissions = (orgId: string) => useApprovalRead<{ submissions: TeamSubmissionItem[] }>(['submissions'], 'dashboard', orgId)
+export const useTeamSubmission = (orgId: string, id: string, kind: 'submission' | 'year_end') =>
+  useApprovalRead<{ submission: TeamSubmissionDetail }>(['submission', kind, id], `${kind === 'year_end' ? 'batches' : 'submissions'}/${encodeURIComponent(id)}`, orgId)

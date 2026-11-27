@@ -1,21 +1,33 @@
 # Image Rights Approvals
 
-A tab in the USL Team Portal where clubs submit player marketing materials to the USLPA, plus a year-end batch form for streamlined clubs. Full requirements: `forms_requirements/USLPA_APPROVALS_FORMS.md`.
+A tab in the USL Team Portal where clubs submit player marketing materials to the USLPA and track their team's submissions, plus a year-end batch form for streamlined clubs. Full requirements: `forms_requirements/USLPA_APPROVALS_FORMS.md`.
 
-**Clubs only.** The spec also asked for league accounts, but the client decided the league won't use the portal, so they were removed. Each club submits with its existing portal login, so there's no separate user list.
+**Clubs only.** League submissions use a separate application. Club users sign in with their existing portal accounts; multiple users can belong to the same team.
 
 The feature is flag-gated and isolated so it can be removed cleanly. All new code is in `src/approvals/`, `supabase/functions/approvals/`, `supabase/functions/_shared/approvals/` and `scripts/approvals/`.
 
 ## How it works
 
-- **Who:** a login's club is its `public.teams.auth_user_id` link (set by Make.com), resolved live. A login without a team has no organization and sees "Not available yet".
-- **Reads:** the browser reads `public.approvals_*` tables directly, and RLS limits it to its own club and roster.
+- **Who:** the current `public.team_portal_users` row provides the assigned `team_id` and `image_rights_approvals` permission. The team maps to its approval organization by Airtable record ID. Portal admins can preview compensation for other teams, but approvals always use their assigned team and require the image-rights permission.
+- **Reads:** form lookups use Postgres RLS. The dashboard uses authenticated GET routes in the `approvals` function; each query is scoped to the caller's currently assigned organization.
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
 - **Templates:** the template question applies to Graphic only. Video and Product mockup submissions ignore a stale template flag and allow multiple sponsors. Videos retain their ordinary already-used answer unless product/giveaway rules apply. The canonical intake RPC enforces the same graphic-only rule for track and deadline calculation.
 - **Product mockups:** always pre-approval with a five-day response deadline, including when the product/giveaway answer is Neither or the club is Streamlined. The form displays No for already used and disables that question; the Edge Function and intake RPC discard any stale Yes value.
 - **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
+
+## Team submissions dashboard
+
+`/approvals` opens **Team submissions**. It lists all requests, revisions and year-end batches for the current team, including requests sent by other members of that team. All years and statuses are included by default. Search by ID or material type, filter by status/year, and use Show more for longer histories.
+
+Each record opens its own detail page with status, received time, response deadline, submitted materials and team-facing feedback. Approved and deemed-approved statuses remain distinct. Changes requested and disapproved requests link to the existing revision form with the prior submission ID filled in. An approved template from an earlier New York calendar year displays an expiry warning while preserving its historical decision.
+
+Statuses refresh every 30 seconds while the page is visible, on returning to the page, or through Refresh. A passing deadline alone never changes the displayed status: the review workflow must record `deemed_approved`. Reading the dashboard does not send notifications or run approval automation.
+
+Year-end review statuses come from the review portal's batch record. Private staff notes are never returned. Uploaded files open through the signed-in user's Storage permission check and a short-lived URL. Foreign-team and missing IDs return the same not-found result. No schema or email configuration changes are needed for the dashboard.
+
+API routes: `GET /approvals/dashboard`, `GET /approvals/submissions/{uuid}` and `GET /approvals/batches/{uuid}`. No client-supplied organization or team selector is accepted.
 
 ## Environment variables
 
@@ -64,7 +76,7 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 | Club codes | `scripts/approvals/org-codes.json`. Codes end up in IDs and file paths, so the sync script never changes an existing one |
 | Accepted file types, upload limit, time zone | Top of `rules.ts` |
 | Mark a club streamlined | `update approvals_organizations set track = 'streamlined', streamlined_fee_paid = true where org_code = 'LOU';` |
-| Change who submits for a club | Change the club's login the usual way. The tab follows `public.teams.auth_user_id` immediately |
+| Change who submits for a club | Update the user's team and image-rights checkbox in Users, or in `team_portal_users` |
 
 ## Testing
 
@@ -72,6 +84,9 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 node --test scripts/approvals/rules.test.ts                                   # field rules
 node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
 node --test scripts/approvals/delivery.test.ts                                # active staff, separate receipts, retry safety; no real email
+node --test scripts/approvals/dashboard.test.ts                               # statuses, filters, totals, expiry and routes
+node --env-file=.env.local scripts/approvals/dashboard-browser.mjs            # synthetic desktop/mobile dashboard checks; all APIs intercepted
+RUN_LIVE_DASHBOARD_TESTS=true node --env-file=.env.local scripts/approvals/dashboard-live.mjs # temporary isolated teams/accounts, no email calls, exact-ID cleanup
 node --env-file=.env.local scripts/approvals/navigation.mjs                  # persistent sidebar, navigation and auth; no submissions or emails
 node --env-file=.env.local scripts/approvals/templates.mjs                   # graphic/video switching and sponsor rules; no submissions or emails
 supabase db query --linked -f supabase/checks/approvals_mockup_preapproval.sql # isolated intake/clock regression; all fixtures rolled back

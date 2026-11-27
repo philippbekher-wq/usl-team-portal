@@ -36,6 +36,7 @@ try {
   // Exercise client sign-out without revoking this real user's other sessions.
   await page.route('**/auth/v1/logout*', route => route.fulfill({ status: 204 }))
   await page.route('**/functions/v1/approvals/**', async route => {
+    if (route.request().method() === 'GET') return route.continue()
     const action = new URL(route.request().url()).pathname.split('/').pop()
     if (action === 'sync-players') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{"synced":false}' })
@@ -88,6 +89,8 @@ try {
   await page.waitForTimeout(100)
   const loading = await frame()
   await page.screenshot({ path: `${out}/loading.png` })
+  await page.getByRole('heading', { name: 'Team submissions', exact: true }).waitFor()
+  await page.getByRole('link', { name: 'New submission', exact: true }).click()
   await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor({ timeout: 30000 })
   const loaded = await frame()
   const result = {
@@ -116,13 +119,14 @@ try {
       await page.getByRole('heading', { name: 'Compensation overview', exact: true }).waitFor()
       assert.equal((await frame()).sidebarSame, true)
       await page.getByRole('link', { name: 'Image Rights Approvals', exact: true }).click()
+      await page.getByRole('link', { name: 'New submission', exact: true }).click()
       await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
       assert.equal((await frame()).sidebarSame, true)
     }
     assert.equal(summaryRequests, requestsBefore)
     assert.equal(documents, documentsBefore)
     await page.goBack()
-    await page.getByRole('heading', { name: 'Compensation overview', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Team submissions', exact: true }).waitFor()
     assert.equal((await frame()).sidebarSame, true)
     await page.goForward()
     await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
@@ -148,6 +152,9 @@ try {
     result.signOutPassed = true
     result.revisionDeepLinkPassed = true
     const signedInState = await context.storageState()
+    const { data: profile, error: profileError } = await admin.from('team_portal_users')
+      .select('user_id,team_id,compensation_overview,image_rights_approvals,admin').eq('user_id', users.data.users.find(user => user.email === email).id).single()
+    if (profileError) throw profileError
     const cors = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -157,6 +164,11 @@ try {
       const failureContext = await browser.newContext({ storageState: signedInState, viewport: { width: 1440, height: 1000 } })
       try {
         const failurePage = await failureContext.newPage()
+        // Exercise the ordinary team fallback even when the QA login is an
+        // administrator with a separate compensation-preview error screen.
+        await failurePage.route(/\/rest\/v1\/team_portal_users(?:\?|$)/, route => route.fulfill({
+          status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ ...profile, admin: false }]),
+        }))
         await failurePage.route('**/functions/v1/team-summary', route => route.fulfill({
           status: route.request().method() === 'OPTIONS' ? 204 : noTeam ? 404 : 500,
           headers: cors,

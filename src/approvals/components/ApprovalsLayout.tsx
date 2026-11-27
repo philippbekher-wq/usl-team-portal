@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useOutletContext } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { AlertTriangle, ShieldOff } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -27,17 +27,19 @@ function EmptyState({ icon, title, children }: { icon: React.ReactNode; title: s
 export function ApprovalsLayout() {
   const organization = useOrganization()
   const org = organization.data
+  const { pathname } = useLocation()
+  const isForm = ['/approvals/new', '/approvals/year-end'].includes(pathname)
 
   if (organization.isPending) return <PortalContentSpinner />
 
-  // Sub-views. "My submissions" and the approved library will join these later.
   const subViews = [
+    { to: '/approvals', label: 'Team submissions' },
     { to: '/approvals/new', label: 'New submission' },
     ...(org?.track === 'streamlined' ? [{ to: '/approvals/year-end', label: 'Year-end batch' }] : []),
   ]
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-10">
+    <div className={cn('mx-auto space-y-8 px-4 py-10 sm:px-10', isForm ? 'max-w-4xl' : 'max-w-6xl')}>
       {organization.isError && (
         <EmptyState icon={<AlertTriangle className="h-5 w-5" />} title="Couldn't load your organization">
           <p>Something went wrong. Try again in a moment.</p>
@@ -64,15 +66,16 @@ export function ApprovalsLayout() {
           </div>
 
           {subViews.length > 1 && (
-            <nav aria-label="Image Rights Approvals" className="flex gap-1 rounded-xl bg-secondary/70 p-1 w-fit">
+            <nav aria-label="Image Rights Approvals" className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-secondary/70 p-1">
               {subViews.map((view) => (
                 <NavLink
                   key={view.to}
                   to={view.to}
+                  end={view.to === '/approvals'}
                   className={({ isActive }) =>
                     cn(
                       'rounded-lg px-3.5 py-1.5 text-sm font-medium transition-smooth',
-                      isActive ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground',
+                      isActive || (view.to === '/approvals' && (pathname.startsWith('/approvals/submissions/') || pathname.startsWith('/approvals/batches/'))) ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground',
                     )
                   }
                 >

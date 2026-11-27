@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, CheckCircle2, Download, Link2, Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ function downloadTemplate() {
 }
 
 export default function YearEndBatchPage() {
+  const queryClient = useQueryClient()
   const org = useOrg()
   const uploads = useStagedUploads(org.org_code)
   const [folderUrl, setFolderUrl] = useState('')
@@ -58,6 +60,7 @@ export default function YearEndBatchPage() {
     setSubmitting(true)
     try {
       const response = await submitBatch(idempotencyKey, { folderUrl: folderUrl.trim(), indexFile })
+      void queryClient.invalidateQueries({ queryKey: ['approvals', 'submissions'] })
       window.scrollTo({ top: 0 })
       setResult(response)
     } catch (error) {
@@ -90,9 +93,10 @@ export default function YearEndBatchPage() {
             </Notice>
           )}
         </div>
+        <div className="mt-8 flex flex-wrap gap-3">
+        <Button asChild><Link to={`/approvals/batches/${result.id}`}>View batch <ArrowRight /></Link></Button>
         <Button
           variant="outline"
-          className="mt-8"
           onClick={() => {
             setResult(null)
             setFolderUrl('')
@@ -103,6 +107,7 @@ export default function YearEndBatchPage() {
         >
           Submit another batch
         </Button>
+        </div>
       </section>
     )
   }

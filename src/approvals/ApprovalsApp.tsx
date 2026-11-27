@@ -5,13 +5,15 @@ import { ApprovalsLayout } from '@/approvals/components/ApprovalsLayout'
 import { clearReturnTo, rememberReturnTo } from '@/approvals/lib/returnTo'
 import NewSubmissionPage from '@/approvals/pages/NewSubmissionPage'
 import YearEndBatchPage from '@/approvals/pages/YearEndBatchPage'
+import SubmissionsPage from '@/approvals/pages/SubmissionsPage'
+import SubmissionDetailPage from '@/approvals/pages/SubmissionDetailPage'
 import { FullPageSpinner, useAuth } from '@/lib/auth'
 import { RequirePortalAccess } from '@/lib/portal-access'
 
 /** Keeps ?revision=... when /approvals redirects to the form. */
-function ToNewSubmission() {
+function ApprovalsIndex() {
   const { search } = useLocation()
-  return <Navigate to={{ pathname: '/approvals/new', search }} replace />
+  return new URLSearchParams(search).has('revision') ? <Navigate to={{ pathname: '/approvals/new', search }} replace /> : <SubmissionsPage />
 }
 
 /** Everything under /approvals. Only ever loaded when the feature flag is on. */
@@ -41,10 +43,12 @@ export default function ApprovalsApp() {
     <RequirePortalAccess feature="image_rights_approvals">
       <Routes>
         <Route element={<ApprovalsLayout />}>
-          <Route index element={<ToNewSubmission />} />
+          <Route index element={<ApprovalsIndex />} />
           <Route path="new" element={<NewSubmissionPage />} />
           <Route path="year-end" element={<YearEndBatchPage />} />
-          <Route path="*" element={<ToNewSubmission />} />
+          <Route path="submissions/:id" element={<SubmissionDetailPage />} />
+          <Route path="batches/:id" element={<SubmissionDetailPage kind="year_end" />} />
+          <Route path="*" element={<Navigate to="/approvals" replace />} />
         </Route>
       </Routes>
     </RequirePortalAccess>

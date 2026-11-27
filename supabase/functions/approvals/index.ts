@@ -1,5 +1,8 @@
 // Image Rights Approvals: the only way to write approvals data.
 //
+//   GET  /approvals/dashboard       team submission history
+//   GET  /approvals/submissions/:id team submission details
+//   GET  /approvals/batches/:id     team year-end batch details
 //   POST /approvals/submit        create a submission
 //   POST /approvals/batch         create a year-end batch (streamlined orgs only)
 //   POST /approvals/sync-players  refresh the player mirror if it's stale
@@ -36,6 +39,7 @@ import {
   validateSubmission,
 } from '../_shared/approvals/rules.ts'
 import { releasePlayerSyncLease, syncPlayers } from '../_shared/approvals/sync-players.ts'
+import { listTeamSubmissions, teamSubmissionDetail } from '../_shared/approvals/dashboard.ts'
 
 const STAGED_FILE_MAX_AGE = '7 days'
 const ROSTER_MAX_AGE = '6 hours'
@@ -211,6 +215,7 @@ async function handleSubmit(req: Request, admin: SupabaseClient, caller: Caller)
   sweepStagedFiles(admin, org.org_code)
 
   return json({
+    id: summary.id,
     submissionCode: summary.submissionCode,
     receivedAt: summary.receivedAt,
     replyBy: summary.replyBy,
@@ -323,8 +328,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (Deno.env.get('FEATURE_APPROVALS') !== 'true') return json({ error: 'not_found' }, 404)
 
-  const handler = routes[new URL(req.url).pathname.split('/').pop() ?? '']
-  if (!handler || req.method !== 'POST') return json({ error: 'not_found' }, 404)
+  const url = new URL(req.url)
+  const segments = url.pathname.split('/').filter(Boolean)
+  const path = segments.slice(segments.indexOf('approvals') + 1)
+  const read = req.method === 'GET' && ((path.length === 1 && path[0] === 'dashboard') || (path.length === 2 && ['submissions', 'batches'].includes(path[0])))
+  const handler = routes[segments.at(-1) ?? '']
+  if (!read && (!handler || req.method !== 'POST')) return json({ error: 'not_found' }, 404)
 
   const caller = await getCaller(req)
   if (caller instanceof Response) return caller
@@ -336,6 +345,14 @@ Deno.serve(async (req) => {
   try {
     const access = await getPortalAccess(admin, caller.userId)
     if (!access.image_rights_approvals) return json({ error: 'access_denied' }, 403)
+    if (read) {
+      if (url.search || (path.length === 2 && !isUuid(path[1]))) return json({ error: 'bad_request' }, 400)
+      const org = await getOrganization(admin, caller.userId)
+      if (org instanceof Response) return org
+      if (path[0] === 'dashboard') return json({ submissions: await listTeamSubmissions(admin, org.id) })
+      const submission = await teamSubmissionDetail(admin, org.id, path[1], path[0] === 'batches' ? 'year_end' : 'submission')
+      return submission ? json({ submission }) : json({ error: 'not_found' }, 404)
+    }
     return await handler(req, admin, caller)
   } catch (error) {
     console.error('approvals request failed', error)

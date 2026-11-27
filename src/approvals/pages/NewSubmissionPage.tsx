@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, CheckCircle2, Link2, Loader2, RefreshCw, X } from 'lucide-react'
 
@@ -210,6 +210,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
       const response = await submitSubmission(idempotencyKey, candidate)
       void queryClient.invalidateQueries({ queryKey: ['approvals', 'sponsors'] })
       void queryClient.invalidateQueries({ queryKey: ['approvals', 'affiliates'] })
+      void queryClient.invalidateQueries({ queryKey: ['approvals', 'submissions'] })
       window.scrollTo({ top: 0 })
       onSubmitted(response)
     } catch (error) {
@@ -731,9 +732,10 @@ function SubmissionConfirmation({ result, onAnother }: { result: SubmissionResul
         )}
       </div>
 
-      <Button variant="outline" className="mt-8" onClick={onAnother}>
-        Submit another
-      </Button>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Button asChild><Link to={result.id ? `/approvals/submissions/${result.id}` : '/approvals'}>{result.id ? 'View submission' : 'Team submissions'} <ArrowRight /></Link></Button>
+        <Button variant="outline" onClick={onAnother}>Submit another</Button>
+      </div>
     </section>
   )
 }
