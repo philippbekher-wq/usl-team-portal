@@ -39,9 +39,10 @@ export type Database = {
   }
   public: {
     Tables: {
-      team_portal_access: {
+      team_portal_users: {
         Row: {
           user_id: string
+          team_id: string | null
           email: string | null
           compensation_overview: boolean
           image_rights_approvals: boolean
@@ -49,6 +50,7 @@ export type Database = {
         }
         Insert: {
           user_id: string
+          team_id?: string | null
           email?: string | null
           compensation_overview?: boolean
           image_rights_approvals?: boolean
@@ -56,17 +58,23 @@ export type Database = {
         }
         Update: {
           user_id?: string
+          team_id?: string | null
           email?: string | null
           compensation_overview?: boolean
           image_rights_approvals?: boolean
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [{
+          foreignKeyName: "team_portal_users_team_id_fkey"
+          columns: ["team_id"]
+          isOneToOne: false
+          referencedRelation: "teams"
+          referencedColumns: ["id"]
+        }]
       }
       teams: {
         Row: {
           airtable_rec_id: string
-          auth_user_id: string | null
           created_at: string
           id: string
           name: string
@@ -74,7 +82,6 @@ export type Database = {
         }
         Insert: {
           airtable_rec_id: string
-          auth_user_id?: string | null
           created_at?: string
           id?: string
           name: string
@@ -82,7 +89,6 @@ export type Database = {
         }
         Update: {
           airtable_rec_id?: string
-          auth_user_id?: string | null
           created_at?: string
           id?: string
           name?: string

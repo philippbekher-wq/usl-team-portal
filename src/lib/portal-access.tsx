@@ -10,7 +10,8 @@ import { supabase } from '@/lib/supabase'
 import { availablePortalHome, type PortalAccess, type PortalFeature } from '@/lib/portal-access-rules'
 import { peekReturnTo } from '@/lib/portal-return-to'
 
-const NO_ACCESS: PortalAccess = { compensation_overview: false, image_rights_approvals: false }
+type PortalAccount = PortalAccess & { team_id: string | null }
+const NO_ACCESS: PortalAccount = { compensation_overview: false, image_rights_approvals: false, team_id: null }
 const APPROVALS_ENABLED = import.meta.env.VITE_FEATURE_APPROVALS === 'true'
 
 function useAccessQuery() {
@@ -23,9 +24,9 @@ function useAccessQuery() {
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
     retry: 1,
-    queryFn: async (): Promise<PortalAccess> => {
-      const { data, error } = await supabase.from('team_portal_access')
-        .select('compensation_overview,image_rights_approvals').maybeSingle()
+    queryFn: async (): Promise<PortalAccount> => {
+      const { data, error } = await supabase.from('team_portal_users')
+        .select('team_id,compensation_overview,image_rights_approvals').maybeSingle()
       if (error) throw error
       return data ?? NO_ACCESS
     },

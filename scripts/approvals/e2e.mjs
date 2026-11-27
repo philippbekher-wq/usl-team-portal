@@ -544,12 +544,12 @@ await check('a login with no organization is refused and sees nothing', async ()
   assert.equal((await must(noOrg.client.from('approvals_players').select('id'))).length, 0)
 })
 
-await check('a login linked through public.teams resolves live and loses access when detached', async () => {
+await check('a portal membership resolves live and loses access when unassigned', async () => {
   assert.equal((await must(club.client.from('approvals_organizations').select('org_code')))[0].org_code, 'TS1')
-  const team = await must(admin.from('teams').select('airtable_rec_id').eq('auth_user_id', club.user.id).single())
-  await must(admin.from('teams').update({ auth_user_id: null }).eq('airtable_rec_id', team.airtable_rec_id))
+  const membership = await must(admin.from('team_portal_users').select('team_id').eq('user_id', club.user.id).single())
+  await must(admin.from('team_portal_users').update({ team_id: null }).eq('user_id', club.user.id))
   const detached = await must(club.client.from('approvals_organizations').select('org_code'))
-  await must(admin.from('teams').update({ auth_user_id: club.user.id }).eq('airtable_rec_id', team.airtable_rec_id))
+  await must(admin.from('team_portal_users').update({ team_id: membership.team_id }).eq('user_id', club.user.id))
   assert.equal(detached.length, 0)
 })
 

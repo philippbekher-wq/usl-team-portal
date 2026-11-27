@@ -6,9 +6,9 @@ import { getPortalAccess, type PortalAccess, type PortalFeature } from './portal
 
 /**
  * Resolves the caller's team via their own JWT, so RLS guarantees a user can
- * only ever reach a team linked to them. Each login is meant to have one team
- * (enforced by the admin workflows); if a login is briefly linked to two, e.g.
- * mid-reattach, the most recently updated link wins. Returns a Response on failure.
+ * only ever reach the team assigned in team_portal_users.team_id. Several users
+ * may share that team; each account has at most one assignment.
+ * Returns a Response on failure.
  */
 export async function getCallerTeam(req: Request, feature?: PortalFeature): Promise<{ airtableRecId: string; access: PortalAccess } | Response> {
   const authorization = req.headers.get('Authorization')
@@ -34,17 +34,16 @@ export async function getCallerTeam(req: Request, feature?: PortalFeature): Prom
     return json({ error: 'access_denied' }, 403)
   }
 
-  const { data: teams, error } = await supabase
+  const { data: team, error } = await supabase
     .from('teams')
     .select('airtable_rec_id')
-    .order('updated_at', { ascending: false })
-    .limit(1)
+    .maybeSingle()
   if (error) {
     console.error('teams lookup failed', error)
     return json({ error: 'team_lookup_failed' }, 500)
   }
-  if (!teams.length) return json({ error: 'no_team' }, 404)
-  return { airtableRecId: teams[0].airtable_rec_id, access }
+  if (!team) return json({ error: 'no_team' }, 404)
+  return { airtableRecId: team.airtable_rec_id, access }
 }
 
 const LEAGUE_TTL_MS = 5 * 60_000

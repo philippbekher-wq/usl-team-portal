@@ -7,6 +7,7 @@ do $test$
 declare
   test_user uuid := gen_random_uuid();
   test_org uuid := gen_random_uuid();
+  test_team uuid := gen_random_uuid();
   test_player uuid := gen_random_uuid();
   team_record text := 'rec'||substr(replace(gen_random_uuid()::text,'-',''),1,14);
   payload jsonb;
@@ -16,8 +17,9 @@ declare
 begin
   insert into auth.users(id,email)
     values(test_user,'qa-mockup-'||test_user||'@example.test');
-  insert into public.teams(airtable_rec_id,name,auth_user_id)
-    values(team_record,'QA product mockup routing',test_user);
+  insert into public.teams(id,airtable_rec_id,name)
+    values(test_team,team_record,'QA product mockup routing');
+  update public.team_portal_users set team_id=test_team,image_rights_approvals=true where user_id=test_user;
   insert into public.approvals_organizations(id,name,org_code,team_airtable_rec_id)
     values(test_org,'QA product mockup routing','Q'||upper(substr(replace(test_org::text,'-',''),1,4)),team_record);
   insert into public.approvals_players(id,airtable_rec_id,full_name,team_airtable_rec_ids)

@@ -17,7 +17,7 @@ test('an approvals-only account cannot land on a globally disabled feature', () 
 function accessDatabase(data: unknown, error: unknown = null) {
   return {
     from(table: string) {
-      assert.equal(table, 'team_portal_access')
+      assert.equal(table, 'team_portal_users')
       return { select: () => ({ eq: (column: string, id: string) => {
         assert.equal(column, 'user_id')
         assert.equal(id, 'verified-auth-user')

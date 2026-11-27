@@ -1,7 +1,7 @@
 // Creates an approvals organization for each club in public.teams that has a code
 // in org-codes.json, and keeps names and leagues current. Safe to re-run. It never
 // changes the code of an existing organization, because codes are embedded in IDs
-// and file paths, and it never touches auth_user_id or anything else on public.teams.
+// and file paths, and it never changes portal memberships or anything else on public.teams.
 //
 // Usage: node --env-file=.env.local scripts/approvals/sync-organizations.mjs [--dry-run] [--only="Loudoun United FC"]
 //

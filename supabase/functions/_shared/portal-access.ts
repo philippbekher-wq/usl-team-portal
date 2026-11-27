@@ -5,7 +5,7 @@ export type PortalAccess = Record<PortalFeature, boolean>
 
 /** Read current administrator-managed permissions, never JWT/user metadata. */
 export async function getPortalAccess(client: SupabaseClient, userId: string): Promise<PortalAccess> {
-  const { data, error } = await client.from('team_portal_access')
+  const { data, error } = await client.from('team_portal_users')
     .select('compensation_overview,image_rights_approvals').eq('user_id', userId).maybeSingle()
   if (error) throw error
   return {

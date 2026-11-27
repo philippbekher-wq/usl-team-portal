@@ -589,7 +589,6 @@ export type Database = {
       teams: {
         Row: {
           airtable_rec_id: string
-          auth_user_id: string | null
           created_at: string
           id: string
           name: string
@@ -597,7 +596,6 @@ export type Database = {
         }
         Insert: {
           airtable_rec_id: string
-          auth_user_id?: string | null
           created_at?: string
           id?: string
           name: string
@@ -605,7 +603,6 @@ export type Database = {
         }
         Update: {
           airtable_rec_id?: string
-          auth_user_id?: string | null
           created_at?: string
           id?: string
           name?: string

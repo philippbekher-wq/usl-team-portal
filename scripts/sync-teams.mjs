@@ -1,6 +1,6 @@
 // Copies every team from the Airtable Teams table into Supabase `public.teams`
 // (airtable_rec_id + name). Safe to re-run: upserts on airtable_rec_id, updates
-// changed names, and never touches auth_user_id (portal access is managed separately).
+// changed names, and never changes portal user memberships (managed in team_portal_users).
 //
 // Usage: node --env-file=.env.local scripts/sync-teams.mjs [--dry-run]
 import { createClient } from '@supabase/supabase-js'

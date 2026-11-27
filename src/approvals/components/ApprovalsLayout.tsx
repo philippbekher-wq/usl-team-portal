@@ -82,7 +82,7 @@ export function ApprovalsLayout() {
             </nav>
           )}
 
-          <Outlet context={org} />
+          <Outlet key={org.id} context={org} />
         </>
       )}
     </div>

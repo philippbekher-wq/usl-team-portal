@@ -10,6 +10,9 @@ const artifacts=process.env.PORTAL_TEST_SCREENSHOTS||'screenshots/portal-access'
 await mkdir(artifacts,{recursive:true})
 const userId='11111111-1111-4111-8111-111111111111'
 const orgId='22222222-2222-4222-8222-222222222222'
+const teamId='55555555-5555-4555-8555-555555555555'
+const otherTeamId='66666666-6666-4666-8666-666666666666'
+const otherOrgId='77777777-7777-4777-8777-777777777777'
 const user={id:userId,aud:'authenticated',role:'authenticated',email:'portal-qa@example.test',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()}
 const session={access_token:'synthetic-access-session',refresh_token:'synthetic-refresh',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user}
 const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -21,7 +24,7 @@ try{
   ]){
    if(process.env.PORTAL_TEST_CASE&&process.env.PORTAL_TEST_CASE!==label)continue
    const context=await browser.newContext({viewport:{width,height:1000}})
-   const flags={compensation_overview,image_rights_approvals}
+   const flags={compensation_overview,image_rights_approvals,team_id:teamId}
    await context.addInitScript(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key:`sb-${url.hostname.split('.')[0]}-auth-token`,session})
    const page=await context.newPage(),requests=[],errors=[]
    page.on('pageerror',e=>errors.push(e.message))
@@ -30,12 +33,12 @@ try{
     requests.push(path)
     const send=(body,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)})
     if(path.includes('/auth/v1/'))return send(user)
-    if(path.endsWith('/team_portal_access'))return send([flags])
-    if(path.endsWith('/team-summary'))return send({name:'Example Club',league:'USL Super League',logoUrl:null,averageBaseCompensation:777777.12,averageSalary:666666.34})
+    if(path.endsWith('/team_portal_users'))return send([flags])
+    if(path.endsWith('/team-summary'))return send({name:flags.team_id===teamId?'Example Club':'Other Club',league:'USL Super League',logoUrl:null,averageBaseCompensation:777777.12,averageSalary:666666.34})
     if(path.endsWith('/compensation-histogram'))return send({league:'USL Super League',positions:[],bands:[{label:'$1,000–1,999',min:1000,max:1999}],counts:{__unassigned__:[1]}})
     if(path.endsWith('/league-players'))return send({players:[]})
     if(path.endsWith('/approvals/sync-players'))return send({synced:false})
-    if(path.endsWith('/approvals_organizations'))return send([{id:orgId,name:'Example Club',org_code:'EXCL',track:'standard',league:{name:'USL Super League'}}])
+    if(path.endsWith('/approvals_organizations'))return send([{id:flags.team_id===teamId?orgId:otherOrgId,name:flags.team_id===teamId?'Example Club':'Other Club',org_code:'EXCL',track:'standard',league:{name:'USL Super League'}}])
     if(path.endsWith('/approvals_material_types'))return send([{code:'other',label:'Other'}])
     if(path.endsWith('/approvals_players'))return send([{id:'33333333-3333-4333-8333-333333333333',full_name:'Example Player'}])
     if(path.endsWith('/approvals_sponsors'))return send([{id:'44444444-4444-4444-8444-444444444444',name:'Example Sponsor',status:'verified'}])
@@ -81,6 +84,12 @@ try{
     await page.evaluate(()=>window.dispatchEvent(new Event('visibilitychange')))
     await page.getByRole('link',{name:'Compensation overview',exact:true}).waitFor({state:'detached'})
     assert.equal(await page.getByText('Average Salary',{exact:true}).count(),0)
+    await page.getByPlaceholder('https://',{exact:true}).fill('https://example.test/previous-team.png')
+    flags.team_id=otherTeamId
+    await page.evaluate(()=>window.dispatchEvent(new Event('visibilitychange')))
+    await page.locator('aside h2').filter({hasText:'Other Club'}).waitFor()
+    await page.getByRole('button',{name:'Submit for approval',exact:true}).waitFor()
+    assert.equal(await page.getByPlaceholder('https://',{exact:true}).inputValue(),'','The previous team draft survived reassignment')
    }
    if(image_rights_approvals&&!compensation_overview&&width===1440){
     await page.evaluate(()=>sessionStorage.setItem('approvals:returnTo','/approvals/new?revision=EXCL-2026-001'))
@@ -93,5 +102,5 @@ try{
   }
  }
  assert.deepEqual(overflow,[],'Portal layout overflows the viewport')
- console.log('Access browser checks passed: four permission combinations at 1440px/390px, hidden salary data, direct URL guards, preserved frame, revocation and revision links; no external changes or emails.')
+ console.log('Access browser checks passed: four permission combinations at 1440px/390px, hidden salary data, direct URL guards, preserved frame, revocation, team reassignment/draft reset and revision links; no external changes or emails.')
 }finally{await browser.close()}

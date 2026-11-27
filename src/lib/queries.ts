@@ -48,7 +48,7 @@ export function useTeamSummary() {
   const userId = session?.user.id
 
   return useQuery({
-    queryKey: ['team-summary', userId, access.data?.compensation_overview],
+    queryKey: ['team-summary', userId, access.data?.compensation_overview, access.data?.team_id],
     enabled: !!userId && access.isSuccess && (access.data.compensation_overview || access.data.image_rights_approvals),
     retry,
     queryFn: () => callFunction<TeamSummary>('team-summary'),
@@ -76,7 +76,7 @@ export function useCompensationHistogram(metric: HistogramMetric) {
   const userId = session?.user.id
 
   return useQuery({
-    queryKey: ['compensation-histogram', metric, userId],
+    queryKey: ['compensation-histogram', metric, userId, access.data?.team_id],
     enabled: !!userId && access.data?.compensation_overview === true && !access.isError,
     retry,
     queryFn: () =>
@@ -100,7 +100,7 @@ export function useLeaguePlayers() {
   const userId = session?.user.id
 
   return useQuery({
-    queryKey: ['league-players', userId],
+    queryKey: ['league-players', userId, access.data?.team_id],
     enabled: !!userId && access.data?.compensation_overview === true && !access.isError,
     retry,
     queryFn: async () =>

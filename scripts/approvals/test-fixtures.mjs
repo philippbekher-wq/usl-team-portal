@@ -19,7 +19,7 @@ if (!URL_ || !ANON || !SERVICE) throw new Error('Missing Supabase settings in .e
 export const admin = createClient(URL_, SERVICE, { auth: { persistSession: false } })
 
 /**
- * Each club user is attached to an unlinked test team through teams.auth_user_id,
+ * Each club user is attached to an unlinked test team through team_portal_users.team_id,
  * the way real clubs are. noOrg has no team, so it has no organization either.
  */
 export const TEST_USERS = {
@@ -63,15 +63,16 @@ async function removeObjects(paths) {
 }
 
 export async function setup() {
-  const teams = await must(admin.from('teams').select('name, airtable_rec_id, auth_user_id'))
+  const teams = await must(admin.from('teams').select('id, name, airtable_rec_id'))
 
   for (const user of Object.values(TEST_USERS)) {
     const authUser =
       (await findUser(user.email)) ??
       (await must(admin.auth.admin.createUser({ email: user.email, email_confirm: true }))).user
 
-    await must(admin.from('team_portal_access').upsert({
+    await must(admin.from('team_portal_users').upsert({
       user_id: authUser.id,
+      team_id: null,
       compensation_overview: true,
       image_rights_approvals: true,
     }, { onConflict: 'user_id' }))
@@ -82,10 +83,11 @@ export async function setup() {
     if (matches.length !== 1) throw new Error(`Expected one team named "${user.team}", found ${matches.length}`)
     const [team] = matches
 
-    if (team.auth_user_id && team.auth_user_id !== authUser.id) {
+    const otherMembers = await must(admin.from('team_portal_users').select('user_id').eq('team_id', team.id).neq('user_id', authUser.id))
+    if (otherMembers.length) {
       throw new Error(`"${team.name}" is already linked to a login; leaving it alone. Pick another test team.`)
     }
-    await must(admin.from('teams').update({ auth_user_id: authUser.id }).eq('airtable_rec_id', team.airtable_rec_id))
+    await must(admin.from('team_portal_users').update({ team_id: team.id }).eq('user_id', authUser.id))
 
     await must(
       admin.from('approvals_organizations').upsert(
@@ -153,7 +155,7 @@ export async function teardown({ extraOrgCode } = {}) {
   for (const [key, id] of userIds) {
     if (TEST_USERS[key].team) {
       // Only ever clears the link this script made.
-      await must(admin.from('teams').update({ auth_user_id: null }).eq('auth_user_id', id).eq('name', TEST_USERS[key].team))
+      await must(admin.from('team_portal_users').update({ team_id: null }).eq('user_id', id))
     }
     await must(admin.auth.admin.deleteUser(id))
   }

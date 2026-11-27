@@ -3,18 +3,18 @@
 do $$
 declare
   v_user uuid:=gen_random_uuid(); v_other uuid:=gen_random_uuid();
-  v_org uuid:=gen_random_uuid(); v_sub uuid:=gen_random_uuid();
+  v_org uuid:=gen_random_uuid(); v_sub uuid:=gen_random_uuid(); v_team uuid:=gen_random_uuid();
   v_player uuid:=gen_random_uuid(); v_sponsor uuid:=gen_random_uuid();
   v_rec text:='rec'||substr(replace(gen_random_uuid()::text,'-',''),1,14);
   v_code text:='Q'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,4));
   v_path text; v_mask integer; v_comp boolean; v_images boolean;
   v_count integer; v_denied boolean;
 begin
-  if not (select relrowsecurity from pg_class where oid='public.team_portal_access'::regclass) then
+  if not (select relrowsecurity from pg_class where oid='public.team_portal_users'::regclass) then
     raise exception 'Portal access must enforce RLS';
   end if;
-  if has_table_privilege('authenticated','public.team_portal_access','INSERT,UPDATE,DELETE')
-    or has_table_privilege('anon','public.team_portal_access','SELECT,INSERT,UPDATE,DELETE') then
+  if has_table_privilege('authenticated','public.team_portal_users','INSERT,UPDATE,DELETE')
+    or has_table_privilege('anon','public.team_portal_users','SELECT,INSERT,UPDATE,DELETE') then
     raise exception 'Clients must not grant themselves access';
   end if;
   if has_function_privilege('authenticated','public.sync_team_portal_access_account()','EXECUTE') then
@@ -23,10 +23,11 @@ begin
   insert into auth.users(id,email,aud,role) values
     (v_user,'portal-access-'||v_user||'@example.test','authenticated','authenticated'),
     (v_other,'portal-access-'||v_other||'@example.test','authenticated','authenticated');
-  if not exists(select 1 from public.team_portal_access where user_id=v_user and not compensation_overview and not image_rights_approvals) then
+  if not exists(select 1 from public.team_portal_users where user_id=v_user and not compensation_overview and not image_rights_approvals) then
     raise exception 'New accounts must be provisioned with both switches unchecked';
   end if;
-  insert into public.teams(airtable_rec_id,name,auth_user_id) values(v_rec,'QA Portal Access',v_user);
+  insert into public.teams(id,airtable_rec_id,name) values(v_team,v_rec,'QA Portal Access');
+  update public.team_portal_users set team_id=v_team where user_id=v_user;
   insert into public.approvals_organizations(id,name,org_code,team_airtable_rec_id)
     values(v_org,'QA Portal Access',v_code,v_rec);
   insert into public.approvals_players(id,airtable_rec_id,full_name,team_airtable_rec_ids)
@@ -45,14 +46,14 @@ begin
 
   for v_mask in 0..3 loop
     v_comp:=(v_mask & 1)=1; v_images:=(v_mask & 2)=2;
-    update public.team_portal_access set compensation_overview=v_comp,image_rights_approvals=v_images where user_id=v_user;
+    update public.team_portal_users set compensation_overview=v_comp,image_rights_approvals=v_images where user_id=v_user;
     if (public.approvals_org_id_for_user(v_user) is not null) is distinct from v_images then
       raise exception 'Club submission RPC resolver bypassed access switches for mask %',v_mask;
     end if;
     perform set_config('request.jwt.claim.sub',v_user::text,true);
     perform set_config('request.jwt.claims',jsonb_build_object('sub',v_user,'role','authenticated')::text,true);
     execute 'set local role authenticated';
-    select count(*) into v_count from public.team_portal_access;
+    select count(*) into v_count from public.team_portal_users;
     if v_count<>1 then raise exception 'Account can read another account permission row'; end if;
     if public.team_portal_has_access('compensation_overview') is distinct from v_comp
       or public.team_portal_has_access('image_rights_approvals') is distinct from v_images then
@@ -81,7 +82,7 @@ begin
     if v_denied=v_images then raise exception 'Storage upload permission did not follow the image switch'; end if;
     v_denied:=false;
     begin
-      update public.team_portal_access set compensation_overview=true,image_rights_approvals=true where user_id=v_user;
+      update public.team_portal_users set compensation_overview=true,image_rights_approvals=true where user_id=v_user;
     exception when insufficient_privilege then v_denied:=true;
     end;
     if not v_denied then raise exception 'Account could change its own feature switches'; end if;
@@ -89,7 +90,7 @@ begin
   end loop;
 
   update auth.users set email='portal-access-updated-'||v_user||'@example.test' where id=v_user;
-  if not exists(select 1 from public.team_portal_access where user_id=v_user
+  if not exists(select 1 from public.team_portal_users where user_id=v_user
     and email='portal-access-updated-'||v_user||'@example.test' and compensation_overview and image_rights_approvals) then
     raise exception 'Auth email synchronization changed permissions';
   end if;

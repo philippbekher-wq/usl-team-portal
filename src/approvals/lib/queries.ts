@@ -18,8 +18,9 @@ function useUserId() {
 
 export function useOrganization() {
   const userId = useUserId()
+  const access = usePortalAccess()
   return useQuery({
-    queryKey: ['approvals', 'organization', userId],
+    queryKey: ['approvals', 'organization', userId, access.data?.team_id],
     enabled: !!userId,
     queryFn: async () => {
       const { data, error } = await db
