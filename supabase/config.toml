@@ -433,3 +433,6 @@ verify_jwt = true
 
 [functions.team-portal-admin]
 verify_jwt = true
+
+[functions.teams-sync]
+verify_jwt = true

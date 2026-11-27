@@ -1,5 +1,70 @@
 # USL Team Portal
 
+## Automatic team sync
+
+Supabase runs **uslpa-teams-sync** every minute, including while this computer is
+off. It reads the Airtable Teams table using the existing server-side Airtable
+credentials and mirrors these fields:
+
+| Airtable | Supabase `public.teams` |
+| --- | --- |
+| Record ID | `airtable_rec_id` |
+| Name | `name` |
+
+New records create teams. Renaming an Airtable record updates the existing team
+without changing its Supabase `id`, user assignments or access checkboxes.
+Blank names are skipped. Airtable deletions do not delete Supabase teams.
+Other Airtable fields are outside this mirror; compensation continues to load
+through the existing compensation endpoints.
+
+To test:
+
+1. In Airtable **Teams**, create a record named **Portal sync test**.
+2. Wait about a minute, then refresh the Supabase **teams** table. One row should
+   appear with that name and the Airtable record ID.
+3. Note its Supabase **id**. Rename the Airtable record to **Portal sync test renamed**.
+4. Wait about a minute and refresh. The same row should have the new name and
+   the same **id**. Existing user assignments and access switches stay unchanged.
+5. Refresh the portal to load the updated team choices. For cleanup, delete your
+   test record from Airtable and its matching test row from Supabase.
+
+The private **teams_sync_state** table shows `status`, `last_success_at`,
+`last_error` and counts for the last run. An API failure leaves the existing
+teams intact and the next scheduled run retries. A leased run prevents overlap
+and an expired worker cannot overwrite a newer sync.
+
+For an immediate run from this repository:
+
+```bash
+node --env-file=.env.local scripts/sync-teams.mjs --dry-run
+node --env-file=.env.local scripts/sync-teams.mjs
+```
+
+These use the deployed worker and the private `TEAMS_SYNC_WORKER_SECRET` already
+configured in the ignored `.env.local`. The scheduled worker obtains its
+credential from Supabase Vault. Credentials are not stored in migration files.
+The gateway JWT and worker credential protect the endpoint; ordinary portal
+accounts cannot invoke it or modify its internal state.
+
+## Deleting Auth users
+
+Delete logins through **Supabase → Authentication → Users**. The former
+`Database error deleting user` was caused by review-history foreign keys that
+blocked deletion. These user references now become NULL when an account is
+deleted, preserving the review records and uploaded files. The associated
+portal/staff memberships are removed automatically, without removing the team
+or other team members. The fix does not delete existing accounts.
+
+An isolated verification is available with:
+
+```bash
+node --env-file=.env.local scripts/auth-user-deletion-live.mjs
+```
+
+It creates a temporary account, review audit row and staged file, deletes the
+account, verifies that history and the file remain, then removes its fixtures.
+No emails or submissions are sent.
+
 ## Account access in Supabase
 
 Open the Supabase Table Editor, choose **public.team_portal_users**, and find the
