@@ -10,7 +10,7 @@ import type { Organization } from '@/approvals/lib/queries'
  */
 export function OrgSidebar({ org }: { org: Organization | null | undefined }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col overflow-y-auto border-r bg-card">
+    <aside className="relative z-40 flex w-full flex-col border-b bg-card lg:fixed lg:inset-y-0 lg:left-0 lg:w-80 lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <div className="relative h-28 shrink-0 bg-gradient-primary px-6 pt-5">
         <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
           USL Team Portal

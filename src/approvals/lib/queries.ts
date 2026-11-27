@@ -5,13 +5,15 @@ import { db } from '@/approvals/lib/db'
 import type { BatchFieldErrors, FieldErrors, SubmissionInput, BatchInput, Track } from '@/approvals/lib/rules'
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { usePortalAccess } from '@/lib/portal-access'
 
 // Reads go straight to Postgres, limited by RLS to the caller's own organization.
 // Writes go through the "approvals" Edge Function.
 
 function useUserId() {
   const { session } = useAuth()
-  return session?.user.id
+  const access = usePortalAccess()
+  return access.isSuccess && access.data.image_rights_approvals ? session?.user.id : undefined
 }
 
 export function useOrganization() {

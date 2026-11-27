@@ -11,6 +11,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 import { corsHeaders, json } from '../_shared/http.ts'
+import { getPortalAccess } from '../_shared/portal-access.ts'
 import {
   batchEmail,
   type BatchSummary,
@@ -333,6 +334,8 @@ Deno.serve(async (req) => {
   })
 
   try {
+    const access = await getPortalAccess(admin, caller.userId)
+    if (!access.image_rights_approvals) return json({ error: 'access_denied' }, 403)
     return await handler(req, admin, caller)
   } catch (error) {
     console.error('approvals request failed', error)

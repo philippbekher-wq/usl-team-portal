@@ -71,7 +71,7 @@ export function PlayersTable({ teamName }: PlayersTableProps) {
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex-row items-end justify-between gap-4 space-y-0 pb-4">
+      <CardHeader className="flex-col items-stretch justify-between gap-4 space-y-0 pb-4 lg:flex-row lg:items-end">
         <div className="space-y-1">
           <CardTitle>League Players</CardTitle>
           <CardDescription>
@@ -87,7 +87,7 @@ export function PlayersTable({ teamName }: PlayersTableProps) {
             )}
           </CardDescription>
         </div>
-        <div className="relative w-72">
+        <div className="relative w-full lg:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}

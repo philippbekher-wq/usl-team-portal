@@ -21,7 +21,11 @@ Deno.serve(async (req) => {
   if (team instanceof Response) return team
 
   try {
-    const record = await getRecord(TABLES.teams, team.airtableRecId, Object.values(FIELDS))
+    const canViewCompensation = team.access.compensation_overview
+    const requestedFields = canViewCompensation
+      ? Object.values(FIELDS)
+      : [FIELDS.name, FIELDS.league, FIELDS.logo]
+    const record = await getRecord(TABLES.teams, team.airtableRecId, requestedFields)
     if (!record) return json({ error: 'airtable_record_missing' }, 404)
     const fields = record.fields
 
@@ -32,8 +36,8 @@ Deno.serve(async (req) => {
     return json({
       name: fields[FIELDS.name] ?? null,
       league: first(fields[FIELDS.league]) ?? null,
-      averageBaseCompensation: amount(fields[FIELDS.averageBaseCompensation]),
-      averageSalary: amount(fields[FIELDS.averageSalary]),
+      averageBaseCompensation: canViewCompensation ? amount(fields[FIELDS.averageBaseCompensation]) : null,
+      averageSalary: canViewCompensation ? amount(fields[FIELDS.averageSalary]) : null,
       // Signed Airtable URL; expires after a few hours, so it's fetched per load.
       logoUrl: first<{ url: string }>(fields[FIELDS.logo])?.url ?? null,
     })

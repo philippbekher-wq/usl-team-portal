@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard } from '@/components/portal/StatCard'
 import { TeamCrest } from '@/components/portal/TeamCrest'
 import type { TeamSummary } from '@/lib/queries'
+import { usePortalAccess } from '@/lib/portal-access'
 
 type TeamSidebarProps = {
   /** undefined while the team is loading. */
@@ -38,8 +39,10 @@ function TeamLogo({ team }: { team: TeamSummary }) {
 }
 
 export function TeamSidebar({ team }: TeamSidebarProps) {
+  const access = usePortalAccess()
+  const canViewCompensation = access.isSuccess && access.data.compensation_overview
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col overflow-y-auto border-r bg-card">
+    <aside className="relative z-40 flex w-full flex-col border-b bg-card lg:fixed lg:inset-y-0 lg:left-0 lg:w-80 lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <div className="relative h-28 shrink-0 bg-gradient-primary px-6 pt-5">
         <p className="font-display text-sm font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
           USL Team Portal
@@ -68,12 +71,15 @@ export function TeamSidebar({ team }: TeamSidebarProps) {
         )}
       </div>
 
-      <div className="mx-6 my-6 h-px bg-border" />
-
-      <div className="flex flex-col gap-4 px-6">
-        <StatCard label="Average Base Compensation" value={team?.averageBaseCompensation} />
-        <StatCard label="Average Salary" value={team?.averageSalary} />
-      </div>
+      {canViewCompensation && (
+        <>
+          <div className="mx-6 my-6 h-px bg-border" />
+          <div className="flex flex-col gap-4 px-6 sm:grid sm:grid-cols-2 lg:flex lg:flex-col">
+            <StatCard label="Average Base Compensation" value={team?.averageBaseCompensation} />
+            <StatCard label="Average Salary" value={team?.averageSalary} />
+          </div>
+        </>
+      )}
 
       <div className="mt-auto px-6 pb-6 pt-8">
         <div className="flex items-start gap-2 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">

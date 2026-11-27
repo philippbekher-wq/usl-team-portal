@@ -75,7 +75,7 @@ async function loadPlayers(league: string): Promise<PlayerRow[]> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
-  const team = await getCallerTeam(req)
+  const team = await getCallerTeam(req, 'compensation_overview')
   if (team instanceof Response) return team
 
   try {

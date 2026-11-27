@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 import { first, getRecord, TABLES } from './airtable.ts'
 import { json } from './http.ts'
+import { getPortalAccess, type PortalAccess, type PortalFeature } from './portal-access.ts'
 
 /**
  * Resolves the caller's team via their own JWT, so RLS guarantees a user can
@@ -9,7 +10,7 @@ import { json } from './http.ts'
  * (enforced by the admin workflows); if a login is briefly linked to two, e.g.
  * mid-reattach, the most recently updated link wins. Returns a Response on failure.
  */
-export async function getCallerTeam(req: Request): Promise<{ airtableRecId: string } | Response> {
+export async function getCallerTeam(req: Request, feature?: PortalFeature): Promise<{ airtableRecId: string; access: PortalAccess } | Response> {
   const authorization = req.headers.get('Authorization')
   if (!authorization) return json({ error: 'unauthorized' }, 401)
 
@@ -22,6 +23,17 @@ export async function getCallerTeam(req: Request): Promise<{ airtableRecId: stri
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) return json({ error: 'unauthorized' }, 401)
 
+  let access: PortalAccess
+  try {
+    access = await getPortalAccess(supabase, auth.user.id)
+  } catch (error) {
+    console.error('portal access lookup failed', error)
+    return json({ error: 'access_lookup_failed' }, 500)
+  }
+  if (feature ? !access[feature] : !access.compensation_overview && !access.image_rights_approvals) {
+    return json({ error: 'access_denied' }, 403)
+  }
+
   const { data: teams, error } = await supabase
     .from('teams')
     .select('airtable_rec_id')
@@ -32,7 +44,7 @@ export async function getCallerTeam(req: Request): Promise<{ airtableRecId: stri
     return json({ error: 'team_lookup_failed' }, 500)
   }
   if (!teams.length) return json({ error: 'no_team' }, 404)
-  return { airtableRecId: teams[0].airtable_rec_id }
+  return { airtableRecId: teams[0].airtable_rec_id, access }
 }
 
 const LEAGUE_TTL_MS = 5 * 60_000

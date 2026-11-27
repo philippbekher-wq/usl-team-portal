@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PortalContentSpinner } from '@/components/portal/PortalContentSpinner'
 import { PortalLayout } from '@/components/portal/PortalLayout'
 import { AuthProvider, RequireAuth } from '@/lib/auth'
+import { PortalAccessProvider, RequirePortalAccess } from '@/lib/portal-access'
 import { Dashboard } from '@/pages/Dashboard'
 import { LoginPage } from '@/pages/LoginPage'
 
@@ -14,32 +15,36 @@ const ApprovalsApp =
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <PortalLayout>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/"
-              element={
-                <RequireAuth>
-                  <Dashboard />
-                </RequireAuth>
-              }
-            />
-            {ApprovalsApp && (
+      <PortalAccessProvider>
+        <BrowserRouter>
+          <PortalLayout>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
               <Route
-                path="/approvals/*"
+                path="/"
                 element={
-                  <Suspense fallback={<PortalContentSpinner />}>
-                    <ApprovalsApp />
-                  </Suspense>
+                  <RequireAuth>
+                    <RequirePortalAccess feature="compensation_overview">
+                      <Dashboard />
+                    </RequirePortalAccess>
+                  </RequireAuth>
                 }
               />
-            )}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </PortalLayout>
-      </BrowserRouter>
+              {ApprovalsApp && (
+                <Route
+                  path="/approvals/*"
+                  element={
+                    <Suspense fallback={<PortalContentSpinner />}>
+                      <ApprovalsApp />
+                    </Suspense>
+                  }
+                />
+              )}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </PortalLayout>
+        </BrowserRouter>
+      </PortalAccessProvider>
     </AuthProvider>
   )
 }

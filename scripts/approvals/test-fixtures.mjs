@@ -70,6 +70,12 @@ export async function setup() {
       (await findUser(user.email)) ??
       (await must(admin.auth.admin.createUser({ email: user.email, email_confirm: true }))).user
 
+    await must(admin.from('team_portal_access').upsert({
+      user_id: authUser.id,
+      compensation_overview: true,
+      image_rights_approvals: true,
+    }, { onConflict: 'user_id' }))
+
     if (!user.orgCode) continue
 
     const matches = teams.filter((t) => t.name === user.team)

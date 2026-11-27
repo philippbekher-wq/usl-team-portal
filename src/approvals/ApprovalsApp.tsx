@@ -6,6 +6,7 @@ import { clearReturnTo, rememberReturnTo } from '@/approvals/lib/returnTo'
 import NewSubmissionPage from '@/approvals/pages/NewSubmissionPage'
 import YearEndBatchPage from '@/approvals/pages/YearEndBatchPage'
 import { FullPageSpinner, useAuth } from '@/lib/auth'
+import { RequirePortalAccess } from '@/lib/portal-access'
 
 /** Keeps ?revision=... when /approvals redirects to the form. */
 function ToNewSubmission() {
@@ -37,13 +38,15 @@ export default function ApprovalsApp() {
   if (!signedIn) return <Navigate to="/login" replace />
 
   return (
-    <Routes>
-      <Route element={<ApprovalsLayout />}>
-        <Route index element={<ToNewSubmission />} />
-        <Route path="new" element={<NewSubmissionPage />} />
-        <Route path="year-end" element={<YearEndBatchPage />} />
-        <Route path="*" element={<ToNewSubmission />} />
-      </Route>
-    </Routes>
+    <RequirePortalAccess feature="image_rights_approvals">
+      <Routes>
+        <Route element={<ApprovalsLayout />}>
+          <Route index element={<ToNewSubmission />} />
+          <Route path="new" element={<NewSubmissionPage />} />
+          <Route path="year-end" element={<YearEndBatchPage />} />
+          <Route path="*" element={<ToNewSubmission />} />
+        </Route>
+      </Routes>
+    </RequirePortalAccess>
   )
 }

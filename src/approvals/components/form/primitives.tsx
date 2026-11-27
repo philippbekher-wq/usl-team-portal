@@ -106,7 +106,7 @@ export function ChoiceGroup<T extends string>({
     <div
       role="radiogroup"
       aria-invalid={invalid}
-      className={cn('grid gap-2.5', columns === 3 ? 'grid-cols-3' : 'grid-cols-2')}
+      className={cn('grid grid-cols-1 gap-2.5', columns === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}
     >
       {options.map((option) => (
         <label key={option.value} className={cn(optionClasses, invalid && 'border-destructive/50')}>
@@ -123,7 +123,7 @@ export function ChoiceGroup<T extends string>({
             aria-hidden
             className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-input transition-smooth peer-checked:border-[5px] peer-checked:border-accent"
           />
-          <span>
+          <span className="min-w-0 break-words">
             <span className="block font-medium">{option.label}</span>
             {option.help && <span className="mt-0.5 block text-muted-foreground">{option.help}</span>}
           </span>

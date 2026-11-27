@@ -15,7 +15,7 @@ export function OrgSummary({ org }: { org: Organization }) {
   const { session } = useAuth()
   return (
     <section aria-label="Submitting as" className="rounded-2xl border bg-secondary/40 p-5">
-      <dl className="grid grid-cols-3 gap-6">
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
         <Item label="Club" value={org.name} />
         <Item label="League" value={org.league?.name ?? '—'} />
         <Item label="Submitter" value={session?.user.email ?? ''} />

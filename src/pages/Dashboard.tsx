@@ -1,33 +1,13 @@
-import type { ReactNode } from 'react'
-import { AlertTriangle, LogOut, UserX } from 'lucide-react'
+import { AlertTriangle, UserX } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { PortalStatusScreen as StatusScreen } from '@/components/portal/PortalStatusScreen'
 import { LeagueHistogramChart } from '@/components/portal/LeagueHistogramChart'
 import { ConfidentialWatermark } from '@/components/portal/ConfidentialWatermark'
 import { PlayersTable } from '@/components/portal/PlayersTable'
 import { useAuth } from '@/lib/auth'
 import { usePortalTeam } from '@/lib/portal'
 import { FunctionError, type TeamSummary } from '@/lib/queries'
-
-function StatusScreen({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  const { signOut } = useAuth()
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-12">
-      <Card className="w-full max-w-md p-10">
-        <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
-          {icon}
-        </div>
-        <h1 className="text-3xl font-bold">{title}</h1>
-        <div className="mt-2 text-muted-foreground">{children}</div>
-        <Button variant="outline" className="mt-8" onClick={signOut}>
-          <LogOut />
-          Sign out
-        </Button>
-      </Card>
-    </main>
-  )
-}
 
 // Team name, league and averages come from Airtable; charts and the players
 // table are still mock data.
@@ -63,7 +43,7 @@ function DashboardView({ team }: { team: TeamSummary | undefined }) {
     <div className="relative isolate">
       <ConfidentialWatermark />
 
-      <div className="mx-auto max-w-[1440px] space-y-8 px-10 py-10">
+      <div className="mx-auto max-w-[1440px] space-y-8 px-4 py-10 sm:px-10">
         <div className="space-y-2">
           <h1 className="text-4xl font-bold">Compensation overview</h1>
           <p className="max-w-2xl text-muted-foreground">

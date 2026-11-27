@@ -3,6 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { usePortalAccess } from '@/lib/portal-access'
 
 /** The signed-in user's team, read from Airtable by the team-summary Edge Function. */
 export type TeamSummary = {
@@ -24,7 +25,7 @@ export class FunctionError extends Error {
 }
 
 /** Codes that describe the data, not a transient failure; retrying won't help. */
-const PERMANENT_CODES = new Set(['no_team', 'no_league', 'airtable_record_missing'])
+const PERMANENT_CODES = new Set(['no_team', 'no_league', 'airtable_record_missing', 'access_denied'])
 const retry = (count: number, error: Error) =>
   !(error instanceof FunctionError && PERMANENT_CODES.has(error.code)) && count < 1
 
@@ -43,11 +44,12 @@ async function callFunction<T>(path: string): Promise<T> {
 
 export function useTeamSummary() {
   const { session } = useAuth()
+  const access = usePortalAccess()
   const userId = session?.user.id
 
   return useQuery({
-    queryKey: ['team-summary', userId],
-    enabled: !!userId,
+    queryKey: ['team-summary', userId, access.data?.compensation_overview],
+    enabled: !!userId && access.isSuccess && (access.data.compensation_overview || access.data.image_rights_approvals),
     retry,
     queryFn: () => callFunction<TeamSummary>('team-summary'),
   })
@@ -70,11 +72,12 @@ export type HistogramMetric = 'base_compensation' | 'salary'
 
 export function useCompensationHistogram(metric: HistogramMetric) {
   const { session } = useAuth()
+  const access = usePortalAccess()
   const userId = session?.user.id
 
   return useQuery({
     queryKey: ['compensation-histogram', metric, userId],
-    enabled: !!userId,
+    enabled: !!userId && access.data?.compensation_overview === true && !access.isError,
     retry,
     queryFn: () =>
       callFunction<CompensationHistogram>(`compensation-histogram?metric=${metric}`),
@@ -93,11 +96,12 @@ export type LeaguePlayer = {
 
 export function useLeaguePlayers() {
   const { session } = useAuth()
+  const access = usePortalAccess()
   const userId = session?.user.id
 
   return useQuery({
     queryKey: ['league-players', userId],
-    enabled: !!userId,
+    enabled: !!userId && access.data?.compensation_overview === true && !access.isError,
     retry,
     queryFn: async () =>
       (await callFunction<{ players: LeaguePlayer[] }>('league-players')).players,

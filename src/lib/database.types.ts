@@ -39,6 +39,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      team_portal_access: {
+        Row: {
+          user_id: string
+          email: string | null
+          compensation_overview: boolean
+          image_rights_approvals: boolean
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          email?: string | null
+          compensation_overview?: boolean
+          image_rights_approvals?: boolean
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          email?: string | null
+          compensation_overview?: boolean
+          image_rights_approvals?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           airtable_rec_id: string

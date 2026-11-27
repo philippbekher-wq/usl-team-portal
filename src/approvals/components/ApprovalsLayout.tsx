@@ -37,7 +37,7 @@ export function ApprovalsLayout() {
   ]
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-10 py-10">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-10">
       {organization.isError && (
         <EmptyState icon={<AlertTriangle className="h-5 w-5" />} title="Couldn't load your organization">
           <p>Something went wrong. Try again in a moment.</p>
