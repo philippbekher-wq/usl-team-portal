@@ -3,8 +3,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -32,14 +30,13 @@ type CompensationChartProps = {
   title: string
   bands: Band[]
   teamName: string
-  teamAverage: number | null
   /** Controls rendered above the plot, e.g. filters. */
   toolbar?: ReactNode
   status?: 'loading' | 'error' | 'empty' | 'no_league'
   onRetry?: () => void
 }
 
-type Datum = Band & { key: string; isTeamBand: boolean; teamLabel: string | null }
+type Datum = Band & { key: string }
 
 const compact = (value: number) => `$${value / 1000}k`
 
@@ -57,7 +54,6 @@ function BandTooltip({ active, payload }: TooltipContentProps<ValueType, NameTyp
       <p className="font-medium text-popover-foreground">{bandLabel(datum)}</p>
       <p className="mt-0.5 tabular-nums text-muted-foreground">
         <span className="font-semibold text-popover-foreground">{datum.players}</span> players
-        {datum.isTeamBand && ' · your club average'}
       </p>
     </div>
   )
@@ -67,38 +63,20 @@ export function CompensationChart({
   title,
   bands,
   teamName,
-  teamAverage,
   toolbar,
   status,
   onRetry,
 }: CompensationChartProps) {
   const gradientId = `bars-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
-  const data: Datum[] = bands.map((band, i) => {
-    // Bands are whole dollars ($4,000-4,499); compare against the next band's
-    // start so averages with cents (e.g. 4,499.50) still land in a band.
-    const next = bands[i + 1]
-    const isTeamBand =
-      teamAverage !== null && teamAverage >= band.min && (!next || teamAverage < next.min)
-    return {
-      ...band,
-      key: band.max === null ? `${compact(band.min)}+` : compact(band.min),
-      isTeamBand,
-      teamLabel: isTeamBand ? 'You' : null,
-    }
-  })
+  const data: Datum[] = bands.map((band) => ({
+    ...band,
+    key: band.max === null ? `${compact(band.min)}+` : compact(band.min),
+  }))
 
   return (
     <Card>
-      <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+      <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <ul className="flex shrink-0 items-center gap-4 pt-1 text-xs text-muted-foreground">
-          <li className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-primary-glow" /> League
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Your avg band
-          </li>
-        </ul>
       </CardHeader>
       <CardContent>
         {toolbar && <div className="mb-4">{toolbar}</div>}
@@ -164,19 +142,7 @@ export function CompensationChart({
                 cursor={{ fill: 'hsl(var(--secondary))', opacity: 0.6 }}
                 content={BandTooltip}
               />
-              <Bar dataKey="players" radius={[4, 4, 0, 0]} maxBarSize={36}>
-                {data.map((d) => (
-                  <Cell key={d.key} fill={d.isTeamBand ? 'hsl(var(--accent))' : `url(#${gradientId})`} />
-                ))}
-                {/* The label value lives on the datum itself, so it always sits on the
-                    team's bar; index-based lookups drift when empty bands are skipped. */}
-                <LabelList
-                  dataKey="teamLabel"
-                  position="top"
-                  offset={8}
-                  className="fill-foreground text-[11px] font-semibold"
-                />
-              </Bar>
+              <Bar dataKey="players" fill={`url(#${gradientId})`} radius={[4, 4, 0, 0]} maxBarSize={36} />
             </BarChart>
           </ResponsiveContainer>
         </div>

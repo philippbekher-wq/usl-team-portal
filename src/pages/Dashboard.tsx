@@ -66,8 +66,7 @@ function DashboardView({ team }: { team: TeamSummary | undefined }) {
         <div className="space-y-2">
           <h1 className="text-4xl font-bold">Compensation overview</h1>
           <p className="max-w-2xl text-muted-foreground">
-            League-wide distribution of monthly compensation across the {team?.league ?? 'league'}. The band
-            containing your club&apos;s average is highlighted.
+            League-wide distribution of monthly compensation across the {team?.league ?? 'league'}.
           </p>
         </div>
 
@@ -78,13 +77,11 @@ function DashboardView({ team }: { team: TeamSummary | undefined }) {
             metric="base_compensation"
             title="Base Compensation"
             teamName={team?.name ?? ''}
-            teamAverage={team?.averageBaseCompensation ?? null}
           />
           <LeagueHistogramChart
             metric="salary"
             title="Salary"
             teamName={team?.name ?? ''}
-            teamAverage={team?.averageSalary ?? null}
           />
         </section>
 

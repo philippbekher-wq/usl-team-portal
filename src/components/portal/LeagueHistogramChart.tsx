@@ -8,11 +8,10 @@ type LeagueHistogramChartProps = {
   metric: HistogramMetric
   title: string
   teamName: string
-  teamAverage: number | null
 }
 
 /** Live league compensation histogram from Airtable, filterable by primary position. */
-export function LeagueHistogramChart({ metric, title, teamName, teamAverage }: LeagueHistogramChartProps) {
+export function LeagueHistogramChart({ metric, title, teamName }: LeagueHistogramChartProps) {
   const histogram = useCompensationHistogram(metric)
   const [positions, setPositions] = useState<string[]>([])
 
@@ -51,7 +50,6 @@ export function LeagueHistogramChart({ metric, title, teamName, teamAverage }: L
       title={title}
       bands={bands}
       teamName={teamName}
-      teamAverage={teamAverage}
       status={status}
       onRetry={() => histogram.refetch()}
       toolbar={
