@@ -48,12 +48,18 @@ accounts cannot invoke it or modify its internal state.
 
 ## Deleting Auth users
 
-Delete logins through **Supabase → Authentication → Users**. The former
-`Database error deleting user` was caused by review-history foreign keys that
+Administrators can open **Team Portal → Users**, choose **Delete user** beside
+an account, and confirm **Delete user permanently**. Cancel leaves the account
+unchanged. Successful deletion removes the Auth account and its
+`team_portal_users` row together, then removes the user from the list. Deleting
+your own account also signs you out. Deletions are recorded in the private
+administrator audit table. You can also use **Supabase → Authentication → Users**.
+
+The former `Database error deleting user` was caused by review-history foreign keys that
 blocked deletion. These user references now become NULL when an account is
 deleted, preserving the review records and uploaded files. The associated
 portal/staff memberships are removed automatically, without removing the team
-or other team members. The fix does not delete existing accounts.
+or other team members.
 
 An isolated verification is available with:
 
@@ -64,6 +70,16 @@ node --env-file=.env.local scripts/auth-user-deletion-live.mjs
 It creates a temporary account, review audit row and staged file, deletes the
 account, verifies that history and the file remain, then removes its fixtures.
 No emails or submissions are sent.
+
+The portal action, permissions, cancellation and self-deletion can be checked
+using temporary accounts against the deployed backend:
+
+```bash
+PORTAL_ADMIN_BROWSER_URL=http://127.0.0.1:5188 node --env-file=.env.local scripts/portal-admin-delete-live.mjs
+```
+
+Browser layout/confirmation/retry checks use synthetic records in
+`scripts/portal-admin-browser.mjs` at 1440px and 390px.
 
 ## Account access in Supabase
 

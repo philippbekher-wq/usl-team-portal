@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_team: 'Select an available team and try again.',
   bad_request: 'Check the email, team and access choices and try again.',
   user_creation_failed: 'The account could not be created. Check the email address and try again.',
+  user_deletion_failed: 'The account could not be deleted. Please try again.',
 }
 
 export class PortalAdminError extends Error {
@@ -48,3 +49,4 @@ export const createPortalUser = async (email: string, access: UserAccessValues) 
   (await request<{ user: ManagedPortalUser }>({ action: 'create-user', email, ...access })).user
 export const updatePortalUser = async (userId: string, access: UserAccessValues) =>
   (await request<{ user: ManagedPortalUser }>({ action: 'update-user', user_id: userId, ...access })).user
+export const deletePortalUser = (userId: string) => request<{ user_id: string }>({ action: 'delete-user', user_id: userId })

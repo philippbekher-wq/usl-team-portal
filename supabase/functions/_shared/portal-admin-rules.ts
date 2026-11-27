@@ -35,9 +35,13 @@ export type UserAccessInput = {
 } & ({ action: 'create-user'; email: string } | { action: 'update-user'; user_id: string })
 
 /** Reject privilege/identity injection rather than copying request properties. */
-export function parseAdminInput(body: unknown): UserAccessInput | null {
+export function parseAdminInput(body: unknown): UserAccessInput | { action: 'delete-user'; user_id: string } | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null
   const value = body as Record<string, unknown>
+  if (value.action === 'delete-user') {
+    if (!isPortalUuid(value.user_id) || Object.keys(value).some(key => key !== 'action' && key !== 'user_id')) return null
+    return { action: 'delete-user', user_id: value.user_id }
+  }
   const creating = value.action === 'create-user'
   if (!creating && value.action !== 'update-user') return null
   const keys = new Set(['action', 'team_id', 'compensation_overview', 'image_rights_approvals', creating ? 'email' : 'user_id'])

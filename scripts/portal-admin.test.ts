@@ -47,3 +47,7 @@ test('an existing user can be unassigned without changing administrator status',
   assert.equal(parseAdminInput({ ...update, admin: false }), null)
   assert.equal(parseAdminInput({ ...update, email: 'changed@example.test' }), null)
 })
+test('deletion accepts exactly one user UUID and rejects extra fields or malformed identities', () => {
+  assert.deepEqual(parseAdminInput({ action: 'delete-user', user_id: other }), { action: 'delete-user', user_id: other })
+  for (const value of [{ action: 'delete-user' }, { action: 'delete-user', user_id: 'not-a-uuid' }, { action: 'delete-user', user_id: null }, { action: 'delete-user', user_id: other, admin: true }, { action: 'delete-user', user_id: other, actor_id: own }, { action: 'delete-user', user_id: other, email: 'other@example.test' }]) assert.equal(parseAdminInput(value), null)
+})

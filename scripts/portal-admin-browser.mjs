@@ -30,7 +30,7 @@ try {
         { user_id: '55555555-5555-4555-8555-555555555555', email: 'long.club.administrator@the-example-football-club.test', team_id: a, compensation_overview: true, image_rights_approvals: true, admin: false, updated_at: '2026-11-28T00:00:00Z' },
       ]
       const calls = [], errors = []
-      let failUpdate = false
+      let failUpdate = false, failDelete = false, deleteRequests = 0
       page.on('pageerror', error => errors.push(error.message))
       await page.route(`${api.origin}/**`, async route => {
         const request = route.request(), url = new URL(request.url()), path = url.pathname
@@ -43,6 +43,15 @@ try {
           if (!flags.admin) return send({ error: 'not_admin' }, 403)
           if (input.action === 'teams') return send({ teams })
           if (input.action === 'list-users') return send({ users: records })
+          if (input.action === 'delete-user') {
+            assert.deepEqual(Object.keys(input).sort(), ['action', 'user_id'])
+            deleteRequests++
+            if (failDelete) { failDelete = false; return send({ error: 'user_deletion_failed' }, 500) }
+            const index = records.findIndex(row => row.user_id === input.user_id)
+            assert.ok(index >= 0)
+            records.splice(index, 1)
+            return send({ user_id: input.user_id })
+          }
           assert.deepEqual(Object.keys(input).sort(), ['action', input.action === 'create-user' ? 'email' : 'user_id', 'team_id', 'compensation_overview', 'image_rights_approvals'].sort())
           assert.equal(typeof input.compensation_overview, 'boolean')
           assert.equal(typeof input.image_rights_approvals, 'boolean')
@@ -102,9 +111,27 @@ try {
       await form.getByRole('alert').filter({ hasText: 'already has an account' }).waitFor()
       assert.equal(records.length, 3)
       await form.getByLabel('Email', { exact: true }).fill('')
+      await row.getByRole('button', { name: 'Delete user', exact: true }).click()
+      const confirmation = row.getByRole('group', { name: 'Delete new.person@example.test', exact: true })
+      await confirmation.waitFor()
+      assert.ok(await confirmation.getByRole('button', { name: 'Cancel', exact: true }).evaluate(element => document.activeElement === element))
       await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
-      await page.screenshot({ path: `${artifacts}/users-${label}-${width}.png`, fullPage: true })
+      await page.screenshot({ path: `${artifacts}/users-delete-${label}-${width}.png`, fullPage: true })
       if (await page.evaluate(() => document.documentElement.scrollWidth) > width) overflow.push({ label: `users-${label}`, width })
+      await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+      assert.equal(deleteRequests, 0, 'Cancel must not send a deletion request')
+      await row.getByRole('button', { name: 'Delete user', exact: true }).click()
+      failDelete = true
+      await confirmation.getByRole('button', { name: 'Delete user permanently', exact: true }).click()
+      await confirmation.getByRole('alert').filter({ hasText: 'could not be deleted' }).waitFor()
+      assert.equal(records.length, 3, 'Failed deletion must retain the user in the list')
+      await confirmation.getByRole('button', { name: 'Delete user permanently', exact: true }).click()
+      await page.getByRole('status').filter({ hasText: 'new.person@example.test was deleted.' }).waitFor()
+      await row.waitFor({ state: 'detached' })
+      assert.equal(records.length, 2)
+      assert.equal(deleteRequests, 2)
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
+      await page.screenshot({ path: `${artifacts}/users-deleted-${label}-${width}.png`, fullPage: true })
 
       await page.getByRole('link', { name: 'Compensation overview', exact: true }).click()
       await page.getByRole('heading', { name: 'Compensation overview', exact: true }).waitFor()
@@ -140,5 +167,5 @@ try {
     }
   }
   assert.deepEqual(overflow, [], 'Administrator pages overflow the viewport')
-  console.log('Administrator browser checks passed: 1440px/390px, assigned/unassigned admin, add/edit/searchable users, independent checkboxes, save retry, duplicate email, compensation-only team previews, approvals scope and role revocation; synthetic data only.')
+  console.log('Administrator browser checks passed: 1440px/390px, add/edit/delete, confirmation/cancel, failure/retry, keyboard focus, duplicate email, compensation-only previews, approvals scope and revocation; synthetic data only.')
 } finally { await browser.close() }

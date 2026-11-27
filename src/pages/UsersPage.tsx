@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Save, UserPlus, Users } from 'lucide-react'
+import { Loader2, RefreshCw, Save, Trash2, UserPlus, Users } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useAuth } from '@/lib/auth'
 import { usePortalTeams, usePortalUsers } from '@/lib/portal-admin-queries'
-import { createPortalUser, updatePortalUser, type ManagedPortalUser, type PortalTeamOption, type UserAccessValues } from '@/lib/portal-admin-api'
+import { createPortalUser, updatePortalUser, deletePortalUser, type ManagedPortalUser, type PortalTeamOption, type UserAccessValues } from '@/lib/portal-admin-api'
 
 const emptyAccess: UserAccessValues = { team_id: null, compensation_overview: false, image_rights_approvals: false }
 
@@ -46,7 +46,7 @@ function TeamField({ id, value, onChange, teams, required = false }: {
 
 function useSaveUsers() {
   const client = useQueryClient()
-  const { session } = useAuth()
+  const { session, signOut } = useAuth()
   return {
     saved: (user: ManagedPortalUser) => {
       client.setQueryData<ManagedPortalUser[]>(['portal-admin', 'users', session?.user.id], current =>
@@ -55,6 +55,10 @@ function useSaveUsers() {
       if (user.user_id === session?.user.id) void client.invalidateQueries({ queryKey: ['portal-access'] })
     },
     failed: () => { void client.invalidateQueries({ queryKey: ['portal-access'] }) },
+    deleted: async (userId: string) => {
+      client.setQueryData<ManagedPortalUser[]>(['portal-admin', 'users', session?.user.id], current => current?.filter(user => user.user_id !== userId))
+      if (userId === session?.user.id) await signOut()
+    },
   }
 }
 
@@ -106,26 +110,41 @@ function AddUser({ teams }: { teams: PortalTeamOption[] }) {
   )
 }
 
-function UserRow({ user, teams }: { user: ManagedPortalUser; teams: PortalTeamOption[] }) {
+function UserRow({ user, teams, onDeleted }: { user: ManagedPortalUser; teams: PortalTeamOption[]; onDeleted: (email: string) => void }) {
   const [draft, setDraft] = useState<UserAccessValues | null>(null)
   const access = draft ?? { team_id: user.team_id, compensation_overview: user.compensation_overview, image_rights_approvals: user.image_rights_approvals }
   const callbacks = useSaveUsers()
   const [saved, setSaved] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const { session } = useAuth()
+  useEffect(() => { if (confirming) cancelRef.current?.focus() }, [confirming])
   const mutation = useMutation({
     mutationFn: () => updatePortalUser(user.user_id, access),
     onSuccess: result => { callbacks.saved(result); setDraft(null); setSaved(true) },
+    onError: callbacks.failed,
+  })
+  const deletion = useMutation({
+    mutationFn: () => deletePortalUser(user.user_id),
+    onSuccess: async () => { onDeleted(user.email ?? 'The user'); await callbacks.deleted(user.user_id) },
     onError: callbacks.failed,
   })
   const dirty = access.team_id !== user.team_id || access.compensation_overview !== user.compensation_overview || access.image_rights_approvals !== user.image_rights_approvals
   const change = (value: UserAccessValues) => { setDraft(value); setSaved(false); mutation.reset() }
   return (
     <article aria-label={`Access for ${user.email ?? user.user_id}`} className="min-w-0 border-t px-5 py-6 first:border-t-0 sm:px-6">
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <h3 className="min-w-0 break-all font-sans text-sm font-semibold tracking-normal">{user.email ?? 'Email unavailable'}</h3>
-        {user.admin && <Badge variant="secondary">Admin</Badge>}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h3 className="min-w-0 break-all font-sans text-sm font-semibold tracking-normal">{user.email ?? 'Email unavailable'}</h3>
+          {user.admin && <Badge variant="secondary">Admin</Badge>}
+        </div>
+        <Button ref={deleteRef} type="button" variant="destructive-ghost" size="sm" className="shrink-0 self-start" disabled={mutation.isPending || confirming} onClick={() => { deletion.reset(); setConfirming(true) }}>
+          <Trash2 /> Delete user
+        </Button>
       </div>
       <form onSubmit={event => { event.preventDefault(); mutation.mutate() }}>
-        <fieldset disabled={mutation.isPending} className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto] lg:items-end">
+        <fieldset disabled={mutation.isPending || confirming} className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto] lg:items-end">
           <TeamField id={`team-${user.user_id}`} value={access.team_id} teams={teams} onChange={team_id => change({ ...access, team_id })} />
           <AccessCheckboxes value={access} onChange={change} />
           <Button type="submit" variant="outline" disabled={!dirty || mutation.isPending} className="sm:col-span-2 lg:col-span-1">
@@ -136,6 +155,19 @@ function UserRow({ user, teams }: { user: ManagedPortalUser; teams: PortalTeamOp
         {mutation.isError && <p role="alert" className="mt-3 text-sm text-destructive">{mutation.error.message}</p>}
         {saved && !dirty && <p role="status" className="mt-3 text-sm text-muted-foreground">Access saved.</p>}
       </form>
+      {confirming && (
+        <div role="group" aria-label={`Delete ${user.email ?? 'user'}`} className="mt-5 space-y-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4">
+          <h4 className="break-all text-sm font-semibold">Delete {user.email ?? 'this user'}?</h4>
+          <p className="text-sm text-muted-foreground">This permanently removes their sign-in and portal access. Review history and uploaded files are kept.{session?.user.id === user.user_id ? ' This is your account, so you will also be signed out.' : ''}</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button ref={cancelRef} type="button" variant="outline" disabled={deletion.isPending} onClick={() => { setConfirming(false); deletion.reset(); requestAnimationFrame(() => deleteRef.current?.focus()) }}>Cancel</Button>
+            <Button type="button" variant="destructive" disabled={deletion.isPending} onClick={() => deletion.mutate()}>
+              {deletion.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />} {deletion.isPending ? 'Deleting…' : 'Delete user permanently'}
+            </Button>
+          </div>
+          {deletion.isError && <p role="alert" className="text-sm text-destructive">{deletion.error.message}</p>}
+        </div>
+      )}
     </article>
   )
 }
@@ -144,6 +176,9 @@ export default function UsersPage() {
   const teams = usePortalTeams()
   const users = usePortalUsers()
   const [search, setSearch] = useState('')
+  const [deletedMessage, setDeletedMessage] = useState('')
+  const deletedRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (deletedMessage) deletedRef.current?.focus() }, [deletedMessage])
   const loading = teams.isPending || users.isPending
   const failed = teams.isError || users.isError
   const filtered = users.data?.filter(user => !search.trim() || user.email?.toLowerCase().includes(search.trim().toLowerCase())) ?? []
@@ -154,6 +189,7 @@ export default function UsersPage() {
         <h1 className="text-4xl font-bold">Portal users</h1>
         <p className="max-w-2xl text-muted-foreground">Manage each person&apos;s team and access to compensation and image approvals.</p>
       </div>
+      {deletedMessage && <p ref={deletedRef} tabIndex={-1} role="status" className="break-words rounded-xl border bg-card p-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{deletedMessage}</p>}
       {loading && <p role="status" className="flex items-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading users and teams…</p>}
       {failed && (
         <Card role="alert" className="space-y-4 p-6">
@@ -175,7 +211,7 @@ export default function UsersPage() {
                 <Input id="find-user" type="search" placeholder="Search by email" value={search} onChange={event => setSearch(event.target.value)} />
               </div>
             </div>
-            <div>{filtered.map(user => <UserRow key={user.user_id} user={user} teams={teams.data!} />)}</div>
+            <div>{filtered.map(user => <UserRow key={user.user_id} user={user} teams={teams.data!} onDeleted={email => setDeletedMessage(`${email} was deleted.`)} />)}</div>
             {!filtered.length && <p className="px-6 pb-6 text-sm text-muted-foreground">{search ? 'No users match this email.' : 'No users yet. Add the first user above.'}</p>}
           </Card>
         </>

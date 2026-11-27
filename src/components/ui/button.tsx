@@ -13,6 +13,8 @@ const buttonVariants = cva(
         hero: 'bg-gradient-primary text-primary-foreground shadow-soft hover:-translate-y-px hover:shadow-glow',
         outline: 'border bg-card hover:bg-secondary',
         ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        'destructive-ghost': 'text-destructive hover:bg-destructive/10',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
