@@ -5,16 +5,34 @@ import { PortalStatusScreen as StatusScreen } from '@/components/portal/PortalSt
 import { LeagueHistogramChart } from '@/components/portal/LeagueHistogramChart'
 import { ConfidentialWatermark } from '@/components/portal/ConfidentialWatermark'
 import { PlayersTable } from '@/components/portal/PlayersTable'
+import { CompensationPreview } from '@/components/portal/CompensationPreview'
 import { useAuth } from '@/lib/auth'
 import { usePortalTeam } from '@/lib/portal'
 import { FunctionError, type TeamSummary } from '@/lib/queries'
+import { usePortalAccess } from '@/lib/portal-access'
+import { useCompensationScope } from '@/lib/compensation-scope'
 
-// Team name, league and averages come from Airtable; charts and the players
-// table are still mock data.
 export function Dashboard() {
   const { session } = useAuth()
   const summary = usePortalTeam()
   const email = session?.user.email ?? ''
+  const scope = useCompensationScope()
+
+  if (scope.preview && (summary.isError || !scope.teamId)) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-10">
+        <h1 className="text-4xl font-bold">Compensation overview</h1>
+        <CompensationPreview />
+        {summary.isError && (
+          <div role="alert" className="rounded-xl border bg-card p-6">
+            <p className="font-medium">Unable to load this team&apos;s compensation.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Choose another team or try loading it again.</p>
+            <Button variant="outline" className="mt-4" onClick={() => summary.refetch()}>Try again</Button>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   if (summary.error instanceof FunctionError && summary.error.code === 'no_team') {
     return (
@@ -39,6 +57,7 @@ export function Dashboard() {
 }
 
 function DashboardView({ team }: { team: TeamSummary | undefined }) {
+  const access = usePortalAccess()
   return (
     <div className="relative isolate">
       <ConfidentialWatermark />
@@ -51,6 +70,8 @@ function DashboardView({ team }: { team: TeamSummary | undefined }) {
             containing your club&apos;s average is highlighted.
           </p>
         </div>
+
+        <CompensationPreview />
 
         <section className="grid gap-6 xl:grid-cols-2">
           <LeagueHistogramChart
@@ -67,7 +88,7 @@ function DashboardView({ team }: { team: TeamSummary | undefined }) {
           />
         </section>
 
-        <PlayersTable teamName={team?.name ?? ''} />
+        {!access.data?.admin && <PlayersTable teamName={team?.name ?? ''} />}
 
         <footer className="pb-4 text-center text-xs text-muted-foreground">
           Confidential · For authorized club personnel only

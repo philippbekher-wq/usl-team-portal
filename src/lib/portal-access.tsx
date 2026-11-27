@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/button'
 import { PortalStatusScreen } from '@/components/portal/PortalStatusScreen'
 import { FullPageSpinner, useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
-import { availablePortalHome, type PortalAccess, type PortalFeature } from '@/lib/portal-access-rules'
+import { availablePortalHome, hasPortalFeature, type PortalAccess, type PortalFeature } from '@/lib/portal-access-rules'
 import { peekReturnTo } from '@/lib/portal-return-to'
 
 type PortalAccount = PortalAccess & { team_id: string | null }
-const NO_ACCESS: PortalAccount = { compensation_overview: false, image_rights_approvals: false, team_id: null }
+const NO_ACCESS: PortalAccount = { compensation_overview: false, image_rights_approvals: false, admin: false, team_id: null }
 const APPROVALS_ENABLED = import.meta.env.VITE_FEATURE_APPROVALS === 'true'
 
 function useAccessQuery() {
@@ -26,7 +26,7 @@ function useAccessQuery() {
     retry: 1,
     queryFn: async (): Promise<PortalAccount> => {
       const { data, error } = await supabase.from('team_portal_users')
-        .select('team_id,compensation_overview,image_rights_approvals').maybeSingle()
+        .select('team_id,compensation_overview,image_rights_approvals,admin').maybeSingle()
       if (error) throw error
       return data ?? NO_ACCESS
     },
@@ -40,23 +40,29 @@ export function PortalAccessProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const compensation = query.data?.compensation_overview
   const approvals = query.data?.image_rights_approvals
+  const admin = query.data?.admin
+  const canViewCompensation = query.isSuccess ? hasPortalFeature(query.data, 'compensation_overview') : undefined
 
   // Remove previously fetched feature data when an administrator revokes it.
   useEffect(() => {
     const keys = [
-      ...(compensation === false ? ['compensation-histogram', 'league-players'] : []),
+      ...(canViewCompensation === false ? ['compensation-histogram'] : []),
+      ...(compensation === false ? ['league-players'] : []),
       ...(approvals === false ? ['approvals'] : []),
+      ...(admin === false ? ['portal-admin'] : []),
     ]
     for (const key of keys) {
       void client.cancelQueries({ queryKey: [key] })
       client.removeQueries({ queryKey: [key] })
     }
-    if (compensation === false) {
-      const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] === 'team-summary' && q.queryKey[2] === true
+    if (canViewCompensation === false || admin === false) {
+      const predicate = (q: { queryKey: readonly unknown[] }) =>
+        (q.queryKey[0] === 'team-summary' && ((canViewCompensation === false && q.queryKey[2] === true) || (admin === false && q.queryKey[4] === true))) ||
+        (q.queryKey[0] === 'compensation-histogram' && admin === false && q.queryKey[4] === true)
       void client.cancelQueries({ predicate })
       client.removeQueries({ predicate })
     }
-  }, [client, compensation, approvals])
+  }, [client, compensation, approvals, admin, canViewCompensation])
 
   return <AccessContext.Provider value={query}>{children}</AccessContext.Provider>
 }
@@ -78,7 +84,7 @@ export function RequirePortalAccess({ feature, children }: { feature: PortalFeat
       </PortalStatusScreen>
     )
   }
-  if (!access.data[feature]) {
+  if (!hasPortalFeature(access.data, feature)) {
     const home = availablePortalHome(access.data, APPROVALS_ENABLED)
     if (home) return <Navigate to={home === '/approvals' ? peekReturnTo() ?? home : home} replace />
     return (

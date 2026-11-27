@@ -17,11 +17,11 @@ const FIELDS = {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
-  const team = await getCallerTeam(req)
+  const team = await getCallerTeam(req, undefined, true)
   if (team instanceof Response) return team
 
   try {
-    const canViewCompensation = team.access.compensation_overview
+    const canViewCompensation = team.canViewCompensation
     const requestedFields = canViewCompensation
       ? Object.values(FIELDS)
       : [FIELDS.name, FIELDS.league, FIELDS.logo]

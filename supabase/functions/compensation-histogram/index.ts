@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
   const metric = (new URL(req.url).searchParams.get('metric') ?? 'base_compensation') as Metric
   if (!(metric in METRICS)) return json({ error: 'unknown_metric' }, 400)
 
-  const team = await getCallerTeam(req, 'compensation_overview')
+  const team = await getCallerTeam(req, 'compensation_overview', true)
   if (team instanceof Response) return team
 
   try {

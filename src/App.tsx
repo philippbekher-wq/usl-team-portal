@@ -11,6 +11,7 @@ import { LoginPage } from '@/pages/LoginPage'
 // Image Rights Approvals. With the flag off this is null, so none of it ships.
 const ApprovalsApp =
   import.meta.env.VITE_FEATURE_APPROVALS === 'true' ? lazy(() => import('@/approvals/ApprovalsApp')) : null
+const UsersPage = lazy(() => import('@/pages/UsersPage'))
 
 function App() {
   return (
@@ -30,6 +31,13 @@ function App() {
                   </RequireAuth>
                 }
               />
+              <Route path="/users" element={
+                <RequireAuth>
+                  <RequirePortalAccess feature="admin">
+                    <Suspense fallback={<PortalContentSpinner />}><UsersPage /></Suspense>
+                  </RequirePortalAccess>
+                </RequireAuth>
+              } />
               {ApprovalsApp && (
                 <Route
                   path="/approvals/*"

@@ -7,6 +7,7 @@ import { StatCard } from '@/components/portal/StatCard'
 import { TeamCrest } from '@/components/portal/TeamCrest'
 import type { TeamSummary } from '@/lib/queries'
 import { usePortalAccess } from '@/lib/portal-access'
+import { hasPortalFeature } from '@/lib/portal-access-rules'
 
 type TeamSidebarProps = {
   /** undefined while the team is loading. */
@@ -40,7 +41,7 @@ function TeamLogo({ team }: { team: TeamSummary }) {
 
 export function TeamSidebar({ team }: TeamSidebarProps) {
   const access = usePortalAccess()
-  const canViewCompensation = access.isSuccess && access.data.compensation_overview
+  const canViewCompensation = access.isSuccess && hasPortalFeature(access.data, 'compensation_overview')
   return (
     <aside className="relative z-40 flex w-full flex-col border-b bg-card lg:fixed lg:inset-y-0 lg:left-0 lg:w-80 lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <div className="relative h-28 shrink-0 bg-gradient-primary px-6 pt-5">

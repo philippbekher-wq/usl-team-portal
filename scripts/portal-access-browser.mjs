@@ -24,7 +24,7 @@ try{
   ]){
    if(process.env.PORTAL_TEST_CASE&&process.env.PORTAL_TEST_CASE!==label)continue
    const context=await browser.newContext({viewport:{width,height:1000}})
-   const flags={compensation_overview,image_rights_approvals,team_id:teamId}
+   const flags={compensation_overview,image_rights_approvals,admin:false,team_id:teamId}
    await context.addInitScript(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key:`sb-${url.hostname.split('.')[0]}-auth-token`,session})
    const page=await context.newPage(),requests=[],errors=[]
    page.on('pageerror',e=>errors.push(e.message))
@@ -61,12 +61,16 @@ try{
     assert.doesNotMatch(await page.locator('body').innerText(),/777,777|666,666/)
    }
    if(!image_rights_approvals)assert.ok(!requests.some(p=>/\/approvals[_/]/.test(p)))
+   assert.equal(await page.getByRole('link',{name:'Users',exact:true}).count(),0)
    if(!compensation_overview&&!image_rights_approvals)assert.ok(!requests.some(p=>p.endsWith('/team-summary')))
    await page.screenshot({path:`${artifacts}/${label}-${width}.png`,fullPage:true})
    const pageWidth=await page.evaluate(()=>document.documentElement.scrollWidth)
    if(pageWidth>width)overflow.push({label,width,pageWidth})
 
    // Direct URLs must enforce the same switches as the visible tabs.
+   await page.goto(`${base}/users`)
+   await page.getByRole('heading',{name:title,exact:true}).waitFor()
+   assert.ok(!requests.some(p=>p.endsWith('/team-portal-admin')),'A non-admin requested the administrator directory')
    await page.goto(`${base}/approvals/new`)
    await page.getByRole('heading',{name:image_rights_approvals?'Image Rights Approvals':title,exact:true}).waitFor()
    if(compensation_overview&&image_rights_approvals&&width===1440){

@@ -39,10 +39,41 @@ account is reassigned, so a draft cannot carry over to a different club.
 These switches control the Team Portal. League submissions and USLPA review
 staff use their existing, separate memberships.
 
-Validation: `node --test scripts/portal-access.test.ts scripts/approvals/*.test.ts`,
+## Team Portal administrators
+
+In **public.team_portal_users**, check **admin** for the account that should manage
+the portal. It defaults to unchecked for every account. Administrator status is
+set in Supabase; the portal does not let users promote themselves or anyone else.
+
+Administrators have a **Users** tab. They can add an account by selecting a team,
+entering its email, and setting the two feature checkboxes. They can also change
+an existing user's team and feature access, or clear their team assignment.
+Several users can be assigned to the same team. New accounts use the existing
+email-code sign-in; adding an account does not send an invitation automatically.
+Duplicate emails must be edited through the existing user's entry.
+
+Administrators can select any team in **Compensation overview** to preview its
+averages and compensation charts, even if their compensation checkbox is off or
+they have no assigned team. These previews omit the player/contract list. A team
+preview does not change the administrator's team assignment. Image approvals
+still require their own checkbox and use only the account's assigned team.
+The compensation checkbox on an admin account does not remove its admin previews.
+
+The protected `team-portal-admin` API verifies the caller's current database role
+and is the only portal path for account changes. Changes to assignments and
+feature switches are recorded in **team_portal_admin_audit**. Direct browser
+writes to user rows and access to other users' rows remain blocked by RLS.
+Revoking admin takes effect on the next API request; the UI refreshes account
+permissions within 30 seconds or on returning to the tab.
+
+Validation: `node --test scripts/portal-admin.test.ts scripts/portal-access.test.ts scripts/approvals/*.test.ts`,
 `npm run build`, `npm run lint`, and the access SQL/browser/live checks in
 `supabase/checks/team_portal_access.sql`, `supabase/checks/team_portal_memberships.sql`,
-`scripts/portal-access-*.mjs` and `scripts/portal-memberships-live.mjs`.
+`supabase/checks/team_portal_admin.sql`, `scripts/portal-access-*.mjs`,
+`scripts/portal-admin-browser.mjs`, `scripts/portal-admin-live.mjs` and
+`scripts/portal-memberships-live.mjs`. Browser checks use synthetic data at 1440px
+and 390px; live checks use temporary accounts and clean them up without sending
+emails or creating submissions.
 
 ## Development
 

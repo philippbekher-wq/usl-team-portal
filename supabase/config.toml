@@ -430,3 +430,6 @@ verify_jwt = true
 
 [functions.approvals]
 verify_jwt = true
+
+[functions.team-portal-admin]
+verify_jwt = true

@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { FunctionsHttpError } from '@supabase/supabase-js'
+import { useLocation } from 'react-router-dom'
 
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { usePortalAccess } from '@/lib/portal-access'
+import { hasPortalFeature } from '@/lib/portal-access-rules'
+import { useCompensationScope } from '@/lib/compensation-scope'
 
 /** The signed-in user's team, read from Airtable by the team-summary Edge Function. */
 export type TeamSummary = {
@@ -46,12 +49,15 @@ export function useTeamSummary() {
   const { session } = useAuth()
   const access = usePortalAccess()
   const userId = session?.user.id
+  const scope = useCompensationScope()
+  const compensation = access.isSuccess && hasPortalFeature(access.data, 'compensation_overview')
+  const { pathname } = useLocation()
 
   return useQuery({
-    queryKey: ['team-summary', userId, access.data?.compensation_overview, access.data?.team_id],
-    enabled: !!userId && access.isSuccess && (access.data.compensation_overview || access.data.image_rights_approvals),
+    queryKey: ['team-summary', userId, compensation, scope.teamId, access.data?.admin],
+    enabled: pathname !== '/users' && !!userId && access.isSuccess && (compensation || access.data.image_rights_approvals) && (!scope.preview || !!scope.teamId),
     retry,
-    queryFn: () => callFunction<TeamSummary>('team-summary'),
+    queryFn: () => callFunction<TeamSummary>(`team-summary${scope.queryTeam ? `?team=${encodeURIComponent(scope.queryTeam)}` : ''}`),
   })
 }
 
@@ -74,13 +80,14 @@ export function useCompensationHistogram(metric: HistogramMetric) {
   const { session } = useAuth()
   const access = usePortalAccess()
   const userId = session?.user.id
+  const scope = useCompensationScope()
 
   return useQuery({
-    queryKey: ['compensation-histogram', metric, userId, access.data?.team_id],
-    enabled: !!userId && access.data?.compensation_overview === true && !access.isError,
+    queryKey: ['compensation-histogram', metric, userId, scope.teamId, access.data?.admin],
+    enabled: !!userId && access.isSuccess && hasPortalFeature(access.data, 'compensation_overview') && !!scope.teamId,
     retry,
     queryFn: () =>
-      callFunction<CompensationHistogram>(`compensation-histogram?metric=${metric}`),
+      callFunction<CompensationHistogram>(`compensation-histogram?metric=${metric}${scope.queryTeam ? `&team=${encodeURIComponent(scope.queryTeam)}` : ''}`),
   })
 }
 

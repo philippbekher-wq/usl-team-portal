@@ -46,6 +46,7 @@ export type Database = {
           email: string | null
           compensation_overview: boolean
           image_rights_approvals: boolean
+          admin: boolean
           updated_at: string
         }
         Insert: {
@@ -54,6 +55,7 @@ export type Database = {
           email?: string | null
           compensation_overview?: boolean
           image_rights_approvals?: boolean
+          admin?: boolean
           updated_at?: string
         }
         Update: {
@@ -62,6 +64,7 @@ export type Database = {
           email?: string | null
           compensation_overview?: boolean
           image_rights_approvals?: boolean
+          admin?: boolean
           updated_at?: string
         }
         Relationships: [{
