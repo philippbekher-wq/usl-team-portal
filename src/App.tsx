@@ -12,6 +12,7 @@ import { LoginPage } from '@/pages/LoginPage'
 const ApprovalsApp =
   import.meta.env.VITE_FEATURE_APPROVALS === 'true' ? lazy(() => import('@/approvals/ApprovalsApp')) : null
 const UsersPage = lazy(() => import('@/pages/UsersPage'))
+const LeagueUsersPage = lazy(() => import('@/pages/LeagueUsersPage'))
 
 function App() {
   return (
@@ -35,6 +36,13 @@ function App() {
                 <RequireAuth>
                   <RequirePortalAccess feature="admin">
                     <Suspense fallback={<PortalContentSpinner />}><UsersPage /></Suspense>
+                  </RequirePortalAccess>
+                </RequireAuth>
+              } />
+              <Route path="/league-users" element={
+                <RequireAuth>
+                  <RequirePortalAccess feature="admin">
+                    <Suspense fallback={<PortalContentSpinner />}><LeagueUsersPage /></Suspense>
                   </RequirePortalAccess>
                 </RequireAuth>
               } />

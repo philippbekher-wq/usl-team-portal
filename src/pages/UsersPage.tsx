@@ -158,7 +158,7 @@ function UserRow({ user, teams, onDeleted }: { user: ManagedPortalUser; teams: P
       {confirming && (
         <div role="group" aria-label={`Delete ${user.email ?? 'user'}`} className="mt-5 space-y-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4">
           <h4 className="break-all text-sm font-semibold">Delete {user.email ?? 'this user'}?</h4>
-          <p className="text-sm text-muted-foreground">This permanently removes their sign-in and portal access. Review history and uploaded files are kept.{session?.user.id === user.user_id ? ' This is your account, so you will also be signed out.' : ''}</p>
+          <p className="text-sm text-muted-foreground">This permanently removes their shared sign-in and access across all portals, including league access. Review history and uploaded files are kept.{session?.user.id === user.user_id ? ' This is your account, so you will also be signed out.' : ''}</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button ref={cancelRef} type="button" variant="outline" disabled={deletion.isPending} onClick={() => { setConfirming(false); deletion.reset(); requestAnimationFrame(() => deleteRef.current?.focus()) }}>Cancel</Button>
             <Button type="button" variant="destructive" disabled={deletion.isPending} onClick={() => deletion.mutate()}>

@@ -11,6 +11,7 @@ const TABS = [
   { to: '/', label: 'Compensation overview', feature: 'compensation_overview', end: true },
   ...(APPROVALS_ENABLED ? [{ to: '/approvals', label: 'Image Rights Approvals', feature: 'image_rights_approvals', end: false } as const] : []),
   { to: '/users', label: 'Users', feature: 'admin', end: false },
+  { to: '/league-users', label: 'League users', feature: 'admin', end: false },
 ] as const
 
 export function PortalTabs() {

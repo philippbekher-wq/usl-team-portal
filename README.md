@@ -156,6 +156,65 @@ Validation: `node --test scripts/portal-admin.test.ts scripts/portal-access.test
 and 390px; live checks use temporary accounts and clean them up without sending
 emails or creating submissions.
 
+## League user administration
+
+Administrators can open **League users** (`/league-users`) even with no assigned
+team. The page lists email, display name, league/code, active status and membership
+creation time, including inactive historical memberships. Search by email, name
+or league and filter by active status.
+
+- **Add representative:** select a league organization and enter an email. The
+  server normalizes the email and reuses the existing Auth account, or creates a
+  confirmed account with the existing email-code login. No invitation is sent.
+- **Save details:** edit the membership display name or change its league. A
+  league change deactivates the source and grants the destination in one database
+  transaction. Existing requests, sponsors and files remain with their original
+  organization. Returning to a previous league reuses that membership row and
+  preserves its original creation timestamp.
+- **Remove league access:** deactivate the membership. **Reactivate access**
+  enables it again. Reactivation fails if another league is currently active;
+  change the league on the active membership instead.
+
+The league picker reads `approvals_organizations` with
+`organization_type='league'`. Its value is the organization UUID, distinct from
+the competition `league_id`. Memberships use the composite
+`(organization_id,user_id)` key in `approvals_league_reps`; emails are read from
+Auth on the server and are not copied into the membership table.
+
+The existing `team-portal-admin` function implements `league-organizations`,
+`list-league-users`, `add-league-user` and `save-league-user`. It checks the current
+`team_portal_users.admin` permission for every request. All membership writes use
+the service-only `team_portal_admin_save_league_rep` RPC, which rechecks the actor,
+serializes changes per account and writes before/after membership snapshots to
+the private `team_portal_admin_audit` log in the same transaction. Browser write
+permissions and self-only membership RLS remain unchanged.
+
+League administration preserves existing team assignments, feature checkboxes
+and administrator status. Newly created accounts receive the existing disabled
+team profile from the Auth trigger; league access is controlled separately. If
+membership saving fails after Auth creation, the disabled account is retained so
+a retry can reuse it without risking other concurrently granted portal access.
+
+The League users page never deletes the shared Auth account. **Delete user** in
+the separate Users tab removes sign-in and access across all portals, including
+league memberships; its confirmation explains this effect.
+
+Validation:
+
+```bash
+node --test scripts/league-admin.test.ts
+node --env-file=.env.local scripts/league-admin-browser.mjs
+RUN_LIVE_LEAGUE_ADMIN_TESTS=true node --env-file=.env.local scripts/league-admin-live.mjs
+```
+
+The browser checks use synthetic API responses at 1440px and 390px. The opt-in
+live checks create isolated accounts and organizations and remove only their
+generated fixture IDs. They verify Auth reuse, disabled new team profiles,
+non-admin/RLS denial, league API revocation, atomic transfer, historical ownership,
+private auditing and concurrent grants without sending email. The SQL checks in
+`scripts/league-admin-transaction.sql` also simulate audit failure and must run
+after the migration inside a transaction that ends with `ROLLBACK`.
+
 ## Development
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

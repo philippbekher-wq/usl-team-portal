@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders, json } from '../_shared/http.ts'
 import { getPortalAccess } from '../_shared/portal-access.ts'
 import { parseAdminInput } from '../_shared/portal-admin-rules.ts'
+import { handleLeagueAdmin } from '../_shared/league-admin.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -22,6 +23,8 @@ Deno.serve(async (req) => {
     if (!actor.admin) return json({ error: 'not_admin' }, 403)
     const body = await req.json().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'bad_request' }, 400)
+    const leagueResponse = await handleLeagueAdmin(admin, identity.user.id, body)
+    if (leagueResponse) return leagueResponse
     if (body.action === 'teams' || body.action === 'list-users') {
       if (Object.keys(body).some(key => key !== 'action')) return json({ error: 'bad_request' }, 400)
       const teams = body.action === 'teams'

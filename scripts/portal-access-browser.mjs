@@ -63,6 +63,7 @@ try{
    }
    if(!image_rights_approvals)assert.ok(!requests.some(p=>/\/approvals[_/]/.test(p)))
    assert.equal(await page.getByRole('link',{name:'Users',exact:true}).count(),0)
+   assert.equal(await page.getByRole('link',{name:'League users',exact:true}).count(),0)
    if(!compensation_overview&&!image_rights_approvals)assert.ok(!requests.some(p=>p.endsWith('/team-summary')))
    await page.screenshot({path:`${artifacts}/${label}-${width}.png`,fullPage:true})
    const pageWidth=await page.evaluate(()=>document.documentElement.scrollWidth)
@@ -70,6 +71,8 @@ try{
 
    // Direct URLs must enforce the same switches as the visible tabs.
    await page.goto(`${base}/users`)
+   await page.getByRole('heading',{name:title,exact:true}).waitFor()
+   await page.goto(`${base}/league-users`)
    await page.getByRole('heading',{name:title,exact:true}).waitFor()
    assert.ok(!requests.some(p=>p.endsWith('/team-portal-admin')),'A non-admin requested the administrator directory')
    await page.goto(`${base}/approvals/new`)

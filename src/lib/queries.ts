@@ -55,7 +55,7 @@ export function useTeamSummary() {
 
   return useQuery({
     queryKey: ['team-summary', userId, compensation, scope.teamId, access.data?.admin],
-    enabled: pathname !== '/users' && !!userId && access.isSuccess && (compensation || access.data.image_rights_approvals) && (!scope.preview || !!scope.teamId),
+    enabled: !['/users', '/league-users'].includes(pathname) && !!userId && access.isSuccess && (compensation || access.data.image_rights_approvals) && (!scope.preview || !!scope.teamId),
     retry,
     queryFn: () => callFunction<TeamSummary>(`team-summary${scope.queryTeam ? `?team=${encodeURIComponent(scope.queryTeam)}` : ''}`),
   })
