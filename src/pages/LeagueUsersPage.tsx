@@ -118,7 +118,7 @@ export default function LeagueUsersPage() {
   const filtered = members.filter(row => (status === 'all' || row.is_active === (status === 'active')) && (!needle || [row.email, row.display_name, row.league_name, row.org_code].some(value => value?.toLowerCase().includes(needle))))
   const loading = organizations.isPending || users.isPending, failed = organizations.isError || users.isError
   return <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-10">
-    <div className="space-y-2"><div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground"><Building2 className="h-4 w-4" />Administration</div><h1 className="text-4xl font-bold">League users</h1><p className="max-w-2xl text-muted-foreground">Manage representatives and their access to the league submission portal.</p></div>
+    <div className="space-y-2"><div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground"><Building2 className="h-4 w-4" />Administration</div><h1 className="text-4xl font-bold">League portal users</h1><p className="max-w-2xl text-muted-foreground">Manage representatives and their access to the league submission portal.</p></div>
     {loading && <p role="status" className="flex items-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading league users…</p>}
     {failed && <Card role="alert" className="space-y-4 p-6"><p>{organizations.error?.message ?? users.error?.message}</p><Button variant="outline" onClick={() => { void organizations.refetch(); void users.refetch() }}>Try again</Button></Card>}
     {!loading && !failed && <>

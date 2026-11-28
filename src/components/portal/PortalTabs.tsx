@@ -10,8 +10,8 @@ const APPROVALS_ENABLED = import.meta.env.VITE_FEATURE_APPROVALS === 'true'
 const TABS = [
   { to: '/', label: 'Compensation overview', feature: 'compensation_overview', end: true },
   ...(APPROVALS_ENABLED ? [{ to: '/approvals', label: 'Image Rights Approvals', feature: 'image_rights_approvals', end: false } as const] : []),
-  { to: '/users', label: 'Users', feature: 'admin', end: false },
-  { to: '/league-users', label: 'League users', feature: 'admin', end: false },
+  { to: '/users', label: 'Team portal users', feature: 'admin', end: false },
+  { to: '/league-users', label: 'League portal users', feature: 'admin', end: false },
 ] as const
 
 export function PortalTabs() {
@@ -27,7 +27,7 @@ export function PortalTabs() {
   }, [location.pathname, navigate, access.isSuccess, compensation, access.data?.image_rights_approvals])
 
   return (
-    <nav aria-label="Portal" className="mx-auto flex max-w-[1440px] gap-4 overflow-x-auto px-4 sm:gap-6 sm:px-10">
+    <nav aria-label="Portal" className="mx-auto flex max-w-[1440px] flex-wrap gap-x-4 px-4 sm:gap-x-6 sm:px-10">
       {TABS.filter(tab => access.isSuccess && hasPortalFeature(access.data, tab.feature)).map(tab => (
         <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => cn(
           '-mb-px shrink-0 border-b-2 py-2.5 text-sm font-medium transition-smooth',

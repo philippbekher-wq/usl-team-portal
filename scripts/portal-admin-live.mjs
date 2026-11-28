@@ -127,7 +127,7 @@ try {
       const errors = []
       page.on('pageerror', error => errors.push(error.message))
       await page.goto(`${process.env.PORTAL_ADMIN_BROWSER_URL}/users`)
-      await page.getByRole('heading', { name: 'Portal users', exact: true }).waitFor()
+      await page.getByRole('heading', { name: 'Team portal users', exact: true }).waitFor()
       const address = email()
       const form = page.getByRole('form', { name: 'Add user', exact: true })
       await form.getByLabel('Email', { exact: true }).fill(address)

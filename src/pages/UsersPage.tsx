@@ -186,7 +186,7 @@ export default function UsersPage() {
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-10">
       <div className="space-y-2">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground"><Users className="h-4 w-4" /> Administration</div>
-        <h1 className="text-4xl font-bold">Portal users</h1>
+        <h1 className="text-4xl font-bold">Team portal users</h1>
         <p className="max-w-2xl text-muted-foreground">Manage each person&apos;s team and access to compensation and image approvals.</p>
       </div>
       {deletedMessage && <p ref={deletedRef} tabIndex={-1} role="status" className="break-words rounded-xl border bg-card p-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{deletedMessage}</p>}

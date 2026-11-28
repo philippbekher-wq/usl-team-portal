@@ -82,7 +82,7 @@ try {
         throw new Error(`Unexpected request: ${path}`)
       })
       await page.goto(`${base}/users`)
-      await page.getByRole('heading', { name: 'Portal users', exact: true }).waitFor()
+      await page.getByRole('heading', { name: 'Team portal users', exact: true }).waitFor()
       const form = page.getByRole('form', { name: 'Add user', exact: true })
       await form.getByLabel('Email', { exact: true }).fill('new.person@example.test')
       await form.getByLabel('Team', { exact: true }).selectOption(b)
@@ -163,7 +163,7 @@ try {
       await page.getByRole('heading', { name: "Portal access isn't enabled", exact: true }).waitFor()
       await page.goto(`${base}/users`)
       await page.getByRole('heading', { name: "Portal access isn't enabled", exact: true }).waitFor()
-      assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0)
+      assert.equal(await page.getByRole('link', { name: 'Team portal users', exact: true }).count(), 0)
       assert.deepEqual(errors, [])
       await context.close()
     }

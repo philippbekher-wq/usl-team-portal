@@ -61,7 +61,7 @@ try {
     })
     const row = (email, code) => page.getByRole('article', { name: `League access for ${email} · ${code}`, exact: true })
     await page.goto(`${base}/league-users`)
-    await page.getByRole('heading', { name: 'League users', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'League portal users', exact: true }).waitFor()
     await row(records[0].email, 'USLS').waitFor()
     assert.equal(await page.locator('aside').count(), 0, 'An unassigned admin must not require a team')
     await page.screenshot({ path: `${out}/league-users-${width}.png`, fullPage: true })

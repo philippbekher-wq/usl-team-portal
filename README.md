@@ -48,7 +48,7 @@ accounts cannot invoke it or modify its internal state.
 
 ## Deleting Auth users
 
-Administrators can open **Team Portal → Users**, choose **Delete user** beside
+Administrators can open **Team portal users**, choose **Delete user** beside
 an account, and confirm **Delete user permanently**. Cancel leaves the account
 unchanged. Successful deletion removes the Auth account and its
 `team_portal_users` row together, then removes the user from the list. Deleting
@@ -126,7 +126,7 @@ In **public.team_portal_users**, check **admin** for the account that should man
 the portal. It defaults to unchecked for every account. Administrator status is
 set in Supabase; the portal does not let users promote themselves or anyone else.
 
-Administrators have a **Users** tab. They can add an account by selecting a team,
+Administrators have a **Team portal users** tab. They can add an account by selecting a team,
 entering its email, and setting the two feature checkboxes. They can also change
 an existing user's team and feature access, or clear their team assignment.
 Several users can be assigned to the same team. New accounts use the existing
@@ -158,7 +158,7 @@ emails or creating submissions.
 
 ## League user administration
 
-Administrators can open **League users** (`/league-users`) even with no assigned
+Administrators can open **League portal users** (`/league-users`) even with no assigned
 team. The page lists email, display name, league/code, active status and membership
 creation time, including inactive historical memberships. Search by email, name
 or league and filter by active status.
@@ -195,8 +195,8 @@ team profile from the Auth trigger; league access is controlled separately. If
 membership saving fails after Auth creation, the disabled account is retained so
 a retry can reuse it without risking other concurrently granted portal access.
 
-The League users page never deletes the shared Auth account. **Delete user** in
-the separate Users tab removes sign-in and access across all portals, including
+The League portal users page never deletes the shared Auth account. **Delete user** in
+the separate Team portal users tab removes sign-in and access across all portals, including
 league memberships; its confirmation explains this effect.
 
 Validation:

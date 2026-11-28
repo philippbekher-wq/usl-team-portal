@@ -76,7 +76,7 @@ To raise the 50 MB per-file limit, change three things together: `MAX_FILE_BYTES
 | Club codes | `scripts/approvals/org-codes.json`. Codes end up in IDs and file paths, so the sync script never changes an existing one |
 | Accepted file types, upload limit, time zone | Top of `rules.ts` |
 | Mark a club streamlined | `update approvals_organizations set track = 'streamlined', streamlined_fee_paid = true where org_code = 'LOU';` |
-| Change who submits for a club | Update the user's team and image-rights checkbox in Users, or in `team_portal_users` |
+| Change who submits for a club | Update the user's team and image-rights checkbox in Team portal users, or in `team_portal_users` |
 
 ## Testing
 
