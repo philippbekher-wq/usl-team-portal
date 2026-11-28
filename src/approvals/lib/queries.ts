@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { usePortalAccess } from '@/lib/portal-access'
 import type { TeamSubmissionDetail, TeamSubmissionItem } from '@/approvals/lib/submissions'
+import type { TeamRevision } from '../../../supabase/functions/_shared/approvals/revision-model.ts'
 
 // Form lookups use Postgres RLS. Dashboard reads and all writes go through the
 // "approvals" Edge Function, which resolves the caller's assigned organization.
@@ -95,17 +96,6 @@ export function useRoster(organizationId: string | undefined) {
   })
 }
 
-/** True if this ID exists for the caller's organization (RLS hides everyone else's). */
-export async function revisionExists(submissionCode: string) {
-  const { data, error } = await db
-    .from('approvals_submissions')
-    .select('id')
-    .eq('submission_code', submissionCode)
-    .maybeSingle()
-  if (error) throw error
-  return !!data
-}
-
 export class ApprovalsError extends Error {
   readonly code: string
   readonly fields: FieldErrors & BatchFieldErrors
@@ -162,12 +152,12 @@ async function readApprovals<T>(path: string): Promise<T> {
   }
   return data!
 }
-function useApprovalRead<T>(key: string[], path: string, orgId: string) {
+function useApprovalRead<T>(key: string[], path: string, orgId: string, enabled = true) {
   const userId = useUserId()
   const client = useQueryClient()
   const query = useQuery({
     queryKey: ['approvals', ...key, userId, orgId],
-    enabled: !!userId && !!orgId,
+    enabled: enabled && !!userId && !!orgId,
     queryFn: () => readApprovals<T>(path),
     staleTime: 10_000, refetchInterval: 30_000, refetchOnWindowFocus: true,
     retry: (count, error) => !(error instanceof ApprovalsError && ['not_found', 'bad_request', 'access_denied', 'unauthorized', 'org_not_provisioned'].includes(error.code)) && count < 1,
@@ -181,3 +171,5 @@ function useApprovalRead<T>(key: string[], path: string, orgId: string) {
 export const useTeamSubmissions = (orgId: string) => useApprovalRead<{ submissions: TeamSubmissionItem[] }>(['submissions'], 'dashboard', orgId)
 export const useTeamSubmission = (orgId: string, id: string, kind: 'submission' | 'year_end') =>
   useApprovalRead<{ submission: TeamSubmissionDetail }>(['submission', kind, id], `${kind === 'year_end' ? 'batches' : 'submissions'}/${encodeURIComponent(id)}`, orgId)
+export const useTeamRevision = (orgId: string, id: string) =>
+  useApprovalRead<{ revision: TeamRevision }>(['revision', id], `revisions/${encodeURIComponent(id)}`, orgId, !!id)

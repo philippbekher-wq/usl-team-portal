@@ -1,3 +1,4 @@
+import { beginNewSubmission } from './browser-start.mjs'
 // Checks template/video and product-mockup routing fields without submissions or mail.
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -34,7 +35,7 @@ try {
   const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
   if (error) throw error
   await page.keyboard.type(data.properties.email_otp)
-  await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
+  await beginNewSubmission(page)
   const choose = name => page.locator('label').filter({ has: page.getByRole('radio', { name, exact: typeof name === 'string' }) }).click()
   const templateChoices = page.locator('input[name="isTemplate"]')
   const alreadyUsed = page.getByRole('radio', { name: 'Yes, already used', exact: true })

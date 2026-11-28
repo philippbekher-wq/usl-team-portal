@@ -3,6 +3,7 @@
 //   GET  /approvals/dashboard       team submission history
 //   GET  /approvals/submissions/:id team submission details
 //   GET  /approvals/batches/:id     team year-end batch details
+//   GET  /approvals/revisions/:id   editable answers for a team resubmission
 //   POST /approvals/submit        create a submission
 //   POST /approvals/batch         create a year-end batch (streamlined orgs only)
 //   POST /approvals/sync-players  refresh the player mirror if it's stale
@@ -40,13 +41,14 @@ import {
 } from '../_shared/approvals/rules.ts'
 import { releasePlayerSyncLease, syncPlayers } from '../_shared/approvals/sync-players.ts'
 import { listTeamSubmissions, teamSubmissionDetail } from '../_shared/approvals/dashboard.ts'
+import { teamRevision } from '../_shared/approvals/revision.ts'
 
 const STAGED_FILE_MAX_AGE = '7 days'
 const ROSTER_MAX_AGE = '6 hours'
 const ROSTER_FORCED_MAX_AGE = '5 minutes'
 
 type Caller = { userId: string; email: string }
-type Organization = { id: string; org_code: string; name: string }
+type Organization = { id: string; org_code: string; name: string; team_airtable_rec_id: string }
 
 const reviewPortalUrl = () =>
   Deno.env.get('REVIEW_PORTAL_URL') ?? 'https://uslpa-review-portal-yegb4.ondigitalocean.app'
@@ -70,7 +72,7 @@ async function getOrganization(admin: SupabaseClient, userId: string): Promise<O
   if (!orgId) return json({ error: 'org_not_provisioned' }, 403)
   const { data, error: orgError } = await admin
     .from('approvals_organizations')
-    .select('id, org_code, name')
+    .select('id, org_code, name, team_airtable_rec_id')
     .eq('id', orgId)
     .single()
   if (orgError) throw orgError
@@ -331,7 +333,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url)
   const segments = url.pathname.split('/').filter(Boolean)
   const path = segments.slice(segments.indexOf('approvals') + 1)
-  const read = req.method === 'GET' && ((path.length === 1 && path[0] === 'dashboard') || (path.length === 2 && ['submissions', 'batches'].includes(path[0])))
+  const read = req.method === 'GET' && ((path.length === 1 && path[0] === 'dashboard') || (path.length === 2 && ['submissions', 'batches', 'revisions'].includes(path[0])))
   const handler = routes[segments.at(-1) ?? '']
   if (!read && (!handler || req.method !== 'POST')) return json({ error: 'not_found' }, 404)
 
@@ -350,6 +352,10 @@ Deno.serve(async (req) => {
       const org = await getOrganization(admin, caller.userId)
       if (org instanceof Response) return org
       if (path[0] === 'dashboard') return json({ submissions: await listTeamSubmissions(admin, org.id) })
+      if (path[0] === 'revisions') {
+        const revision = await teamRevision(admin, org.id, org.team_airtable_rec_id, path[1])
+        return revision ? json({ revision }) : json({ error: 'not_found' }, 404)
+      }
       const submission = await teamSubmissionDetail(admin, org.id, path[1], path[0] === 'batches' ? 'year_end' : 'submission')
       return submission ? json({ submission }) : json({ error: 'not_found' }, 404)
     }

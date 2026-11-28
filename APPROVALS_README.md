@@ -13,6 +13,8 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 - **Writes:** only through the `approvals` Edge Function, which calls service-role-only Postgres functions. Users can't insert or update anything directly, so the ID, track, reply-by date and status can't be forged.
 - **Files:** upload by resumable TUS to `{org}/{year}/_staging/{uuid}/{file}` as soon as they're picked, then move to `{org}/{year}/{submission_id}/{file}` on submit. A submission only exists once its files are complete.
 - **Field rules:** one module, `supabase/functions/_shared/approvals/rules.ts`, used by both the form and the server.
+- **Starting a request:** `/approvals/new` first asks New submission or Resubmission. New submission opens a blank form. Resubmission offers a searchable picker of the team's individual requests, with changes-requested/disapproved requests first. Year-end batches use their separate flow.
+- **Resubmissions:** the selected request's editable answers are copied, with USLPA Feedback shown above the form. The prior ID is linked automatically; there is no manual ID field in section 4. Original files and share links remain in the previous submission; the user adds revised artwork to the new version. Existing `?revision=CODE` email/dashboard links preselect the matching team request. Unavailable material types and players who are inactive or no longer on the team's roster require fresh choices. Players remain required for templates. Received time, deadline, status and submitter identity are newly calculated by the existing intake path. The original record is preserved.
 - **Templates:** the template question applies to Graphic only. Video and Product mockup submissions ignore a stale template flag and allow multiple sponsors. Videos retain their ordinary already-used answer unless product/giveaway rules apply. The canonical intake RPC enforces the same graphic-only rule for track and deadline calculation.
 - **Product mockups:** always pre-approval with a five-day response deadline, including when the product/giveaway answer is Neither or the club is Streamlined. The form displays No for already used and disables that question; the Edge Function and intake RPC discard any stale Yes value.
 - **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
@@ -28,6 +30,8 @@ Statuses refresh every 30 seconds while the page is visible, on returning to the
 Year-end review statuses come from the review portal's batch record. Private staff notes are never returned. Uploaded files open through the signed-in user's Storage permission check and a short-lived URL. Foreign-team and missing IDs return the same not-found result. No schema or email configuration changes are needed for the dashboard.
 
 API routes: `GET /approvals/dashboard`, `GET /approvals/submissions/{uuid}` and `GET /approvals/batches/{uuid}`. No client-supplied organization or team selector is accepted.
+
+`GET /approvals/revisions/{uuid}` returns only the current team's editable answers, team-facing feedback, current eligible reference IDs and previous-file labels. It excludes staff notes, prior decision fields and reusable upload paths. Reading it does not create a submission or send an email.
 
 ## Environment variables
 
@@ -85,6 +89,8 @@ node --test scripts/approvals/rules.test.ts                                   # 
 node --test scripts/approvals/email.test.ts                                   # recipient restrictions; no real email
 node --test scripts/approvals/delivery.test.ts                                # active staff, separate receipts, retry safety; no real email
 node --test scripts/approvals/dashboard.test.ts                               # statuses, filters, totals, expiry and routes
+node --test scripts/approvals/revision.test.ts                                # copied answers, fresh artwork, server fields excluded, required players
+node --env-file=.env.local scripts/approvals/revision-browser.mjs             # synthetic starting choice, picker, prefill, feedback, revision submit/retry, desktop/mobile
 node --env-file=.env.local scripts/approvals/dashboard-browser.mjs            # synthetic desktop/mobile dashboard checks; all APIs intercepted
 RUN_LIVE_DASHBOARD_TESTS=true node --env-file=.env.local scripts/approvals/dashboard-live.mjs # temporary isolated teams/accounts, no email calls, exact-ID cleanup
 node --env-file=.env.local scripts/approvals/navigation.mjs                  # persistent sidebar, navigation and auth; no submissions or emails

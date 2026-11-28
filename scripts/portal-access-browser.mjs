@@ -1,3 +1,4 @@
+import { beginNewSubmission } from './approvals/browser-start.mjs'
 // Synthetic accounts/data only. All Supabase requests are intercepted, so these
 // checks cannot send emails, change permissions or create real submissions.
 import assert from 'node:assert/strict'
@@ -78,14 +79,14 @@ try{
    await page.goto(`${base}/approvals/new`)
    await page.getByRole('heading',{name:image_rights_approvals?'Image Rights Approvals':title,exact:true}).waitFor()
    if(compensation_overview&&image_rights_approvals&&width===1440){
-    await page.getByRole('button',{name:'Submit for approval',exact:true}).waitFor()
+    await beginNewSubmission(page)
     await page.evaluate(()=>{window.__accessFrame={aside:document.querySelector('aside'),header:document.querySelector('header')}})
     const summariesBefore=requests.filter(p=>p.endsWith('/team-summary')).length
     await page.getByRole('link',{name:'Compensation overview',exact:true}).click()
     await page.getByRole('heading',{name:'Compensation overview',exact:true}).waitFor()
     await page.getByRole('link',{name:'Image Rights Approvals',exact:true}).click()
     await page.getByRole('link',{name:'New submission',exact:true}).click()
-    await page.getByRole('button',{name:'Submit for approval',exact:true}).waitFor()
+    await beginNewSubmission(page)
     assert.ok(await page.evaluate(()=>window.__accessFrame.aside===document.querySelector('aside')&&window.__accessFrame.header===document.querySelector('header')))
     assert.equal(requests.filter(p=>p.endsWith('/team-summary')).length,summariesBefore)
     // Revocation while signed in redirects and removes the old salary UI.
@@ -97,14 +98,14 @@ try{
     flags.team_id=otherTeamId
     await page.evaluate(()=>window.dispatchEvent(new Event('visibilitychange')))
     await page.locator('aside h2').filter({hasText:'Other Club'}).waitFor()
-    await page.getByRole('button',{name:'Submit for approval',exact:true}).waitFor()
+    await beginNewSubmission(page)
     assert.equal(await page.getByPlaceholder('https://',{exact:true}).inputValue(),'','The previous team draft survived reassignment')
    }
    if(image_rights_approvals&&!compensation_overview&&width===1440){
     await page.evaluate(()=>sessionStorage.setItem('approvals:returnTo','/approvals/new?revision=EXCL-2026-001'))
     await page.goto(base)
     await page.waitForURL('**/approvals/new?revision=EXCL-2026-001')
-    await page.getByRole('button',{name:'Submit for approval',exact:true}).waitFor()
+    await page.getByRole('radio',{name:'Resubmission',exact:true}).waitFor()
    }
    assert.deepEqual(errors,[])
    await context.close()

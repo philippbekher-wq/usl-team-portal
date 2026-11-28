@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { EMPTY_SUBMISSION } from '../../supabase/functions/_shared/approvals/rules.ts'
 const base = process.env.PORTAL_TEST_BASE_URL || 'http://127.0.0.1:5188'
 const api = new URL(process.env.VITE_SUPABASE_URL)
 const out = process.env.PORTAL_TEST_SCREENSHOTS || 'screenshots/team-submissions'
@@ -32,6 +33,10 @@ try {
       if (path.endsWith('/team-summary')) return send({ name: 'Example Club', league: 'USL Super League', logoUrl: null, averageSalary: null, averageBaseCompensation: null })
       if (path.endsWith('/approvals_organizations')) return send([{ id: orgId, name: 'Example Club', org_code: 'CLUB', track: 'streamlined', league: { name: 'USL Super League' } }])
       if (path.endsWith('/approvals/dashboard')) { assert.equal(request.method(), 'GET'); if (!flags.image_rights_approvals) return send({ error: 'access_denied' }, 403); return fail ? send({ error: 'server_error' }, 500) : send({ submissions: records }) }
+      if (path.includes('/approvals/revisions/')) {
+        const item = records.find(item => item.id === path.split('/').at(-1))
+        return item ? send({ revision: { id: item.id, code: item.code, status: item.status, version: item.version, feedback: 'Please replace the sponsor logo and resubmit.', input: { ...EMPTY_SUBMISSION, revisionOf: item.code }, warnings: [], previousFiles: [] } }) : send({ error: 'not_found' }, 404)
+      }
       if (/\/approvals\/(submissions|batches)\//.test(path)) {
         assert.equal(request.method(), 'GET')
         const item = records.find(item => item.id === path.split('/').at(-1))
@@ -62,8 +67,9 @@ try {
     await page.screenshot({ path: `${out}/detail-${width}.png`, fullPage: true })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width)
     await page.getByRole('link', { name: 'Submit a revision', exact: true }).click()
-    await page.getByLabel('Revision of prior ID (optional)').waitFor()
-    assert.equal(await page.getByLabel('Revision of prior ID (optional)').inputValue(), 'CLUB-2026-004')
+    await page.getByRole('button', { name: 'Continue with resubmission', exact: true }).click()
+    await page.getByRole('heading', { name: 'Resubmission of CLUB-2026-004', exact: true }).waitFor()
+    assert.equal(await page.locator('#revisionOf').count(), 0)
     await page.goto(`${base}/approvals?revision=CLUB-2026-004`)
     await page.waitForURL('**/approvals/new?revision=CLUB-2026-004')
     await page.goto(`${base}/approvals`)

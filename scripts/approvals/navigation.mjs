@@ -1,3 +1,4 @@
+import { beginNewSubmission } from './browser-start.mjs'
 // Browser regression checks for the persistent portal frame. No submissions or
 // emails are sent. Requires the existing SCREENSHOT_EMAIL login and a local Vite
 // server with approvals enabled. Use --observe to record the original behavior.
@@ -91,7 +92,7 @@ try {
   await page.screenshot({ path: `${out}/loading.png` })
   await page.getByRole('heading', { name: 'Team submissions', exact: true }).waitFor()
   await page.getByRole('link', { name: 'New submission', exact: true }).click()
-  await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor({ timeout: 30000 })
+  await beginNewSubmission(page)
   const loaded = await frame()
   const result = {
     loading, loaded,
@@ -120,7 +121,7 @@ try {
       assert.equal((await frame()).sidebarSame, true)
       await page.getByRole('link', { name: 'Image Rights Approvals', exact: true }).click()
       await page.getByRole('link', { name: 'New submission', exact: true }).click()
-      await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
+      await beginNewSubmission(page)
       assert.equal((await frame()).sidebarSame, true)
     }
     assert.equal(summaryRequests, requestsBefore)
@@ -129,7 +130,7 @@ try {
     await page.getByRole('heading', { name: 'Team submissions', exact: true }).waitFor()
     assert.equal((await frame()).sidebarSame, true)
     await page.goForward()
-    await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
+    await beginNewSubmission(page)
     assert.equal((await frame()).sidebarSame, true)
 
     await page.screenshot({ path: `${out}/1440-approvals.png` })
@@ -143,7 +144,7 @@ try {
     await page.goto(`${base}/approvals?revision=DCP-2026-001`, { waitUntil: 'networkidle' })
     await signIn()
     await page.waitForURL(/\/approvals\/new\?revision=DCP-2026-001$/)
-    assert.equal(await page.getByLabel('Revision of prior ID (optional)').inputValue(), 'DCP-2026-001')
+    assert.equal(await page.getByRole('radio', { name: 'Resubmission', exact: true }).isChecked(), true)
     assert.deepEqual(attemptedWrites, [])
     assert.deepEqual(errors, [])
     result.repeatNavigationPassed = true
@@ -197,7 +198,7 @@ try {
           assert.equal(await failurePage.getByRole('button', { name: 'Submit for approval', exact: true }).count(), 0)
           result.unlinkedAccountStatePassed = true
         } else {
-          await failurePage.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
+          await beginNewSubmission(failurePage)
           await failurePage.locator('aside').getByText('Submissions go to the USLPA for approval under CBA Article 15.I.').waitFor()
           await failurePage.goto(base, { waitUntil: 'networkidle' })
           await failurePage.getByRole('heading', { name: "Couldn't load your club", exact: true }).waitFor()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, CheckCircle2, Link2, Loader2, RefreshCw, X } from 'lucide-react'
 
@@ -10,9 +10,9 @@ import { MultiCombobox, SelectCombobox } from '@/approvals/components/form/Combo
 import { CheckboxGroup, ChoiceGroup, Field, FormSection, Notice, Reveal } from '@/approvals/components/form/primitives'
 import { DropZone, MAX_FILE_LABEL, UploadRow } from '@/approvals/components/form/UploadList'
 import { OrgSummary } from '@/approvals/components/OrgSummary'
+import { RevisionSummary, SubmissionStart, type SubmissionStartValue } from '@/approvals/components/SubmissionStart'
 import {
   ApprovalsError,
-  revisionExists,
   submitSubmission,
   syncPlayers,
   useAffiliates,
@@ -23,12 +23,10 @@ import {
 } from '@/approvals/lib/queries'
 import {
   alreadyUsedLocked,
-  EMPTY_SUBMISSION,
   formatDeadline,
   isHttpUrl,
   isTemplateSubmission,
   MEDIA_TYPES,
-  normalizeRevisionId,
   PLATFORM_CONTROL_OPTIONS,
   PRODUCT_KINDS,
   TRACK_LABELS,
@@ -51,6 +49,7 @@ export default function NewSubmissionPage() {
   const [result, setResult] = useState<SubmissionResult | null>(null)
   // Bumping the key gives a blank form, with a new idempotency key, after a success.
   const [formKey, setFormKey] = useState(0)
+  const [start, setStart] = useState<SubmissionStartValue | null>(null)
   const navigate = useNavigate()
 
   if (result) {
@@ -59,19 +58,23 @@ export default function NewSubmissionPage() {
         result={result}
         onAnother={() => {
           setResult(null)
+          setStart(null)
           setFormKey((k) => k + 1)
           navigate('/approvals/new', { replace: true })
         }}
       />
     )
   }
-  return <SubmissionForm key={formKey} onSubmitted={setResult} />
+  if (!start) return <SubmissionStart onStart={value => {
+    setStart(value)
+    navigate(value.revision ? `/approvals/new?revision=${encodeURIComponent(value.revision.code)}` : '/approvals/new', { replace: true })
+  }} />
+  return <SubmissionForm key={formKey} start={start} onSubmitted={setResult} onStartOver={() => { setStart(null); navigate('/approvals/new', { replace: true }) }} />
 }
 
-function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResult) => void }) {
+function SubmissionForm({ onSubmitted, start, onStartOver }: { onSubmitted: (result: SubmissionResult) => void; start: SubmissionStartValue; onStartOver: () => void }) {
   const org = useOrg()
   const queryClient = useQueryClient()
-  const [searchParams] = useSearchParams()
 
   const materialTypes = useMaterialTypes()
   const sponsors = useSponsors(org.id)
@@ -79,11 +82,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   const roster = useRoster(org.id)
   const uploads = useStagedUploads(org.org_code)
 
-  const [input, setInput] = useState<SubmissionInput>(() => ({
-    ...EMPTY_SUBMISSION,
-    // Pre-filled by the future "Resubmit" link.
-    revisionOf: searchParams.get('revision') ? normalizeRevisionId(searchParams.get('revision')!) : '',
-  }))
+  const [input, setInput] = useState<SubmissionInput>(() => structuredClone(start.input))
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [touched, setTouched] = useState<Set<FieldKey>>(new Set())
   const [attempted, setAttempted] = useState(false)
@@ -125,7 +124,12 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
       .catch((error) => console.error('roster refresh failed', error))
   }, [queryClient])
 
-  const candidate = useMemo(() => ({ ...input, stagedFiles: uploads.staged }), [input, uploads.staged])
+  const candidate = useMemo(() => {
+    const available = new Set((roster.data ?? []).map(player => player.id))
+    const playerIds = start.revision && roster.isSuccess ? input.playerIds.filter(id => available.has(id)) : input.playerIds
+    return { ...input, playerIds, stagedFiles: uploads.staged }
+  }, [input, uploads.staged, start.revision, roster.data, roster.isSuccess])
+  const rosterChanged = candidate.playerIds.length !== input.playerIds.length
   const clientErrors = useMemo(() => validateSubmission(candidate), [candidate])
 
   const errorFor = (key: FieldKey): string | undefined => {
@@ -180,21 +184,6 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
     if (!input.links.includes(link)) set('links', [...input.links, link])
   }
 
-  const checkRevision = async () => {
-    const code = normalizeRevisionId(input.revisionOf)
-    if (!code || clientErrors.revisionOf) return
-    try {
-      if (!(await revisionExists(code))) {
-        setServerErrors((current) => ({
-          ...current,
-          revisionOf: "We can't find that ID for your organization. Check it and try again.",
-        }))
-      }
-    } catch (error) {
-      console.error('revision check failed', error) // the server checks again on submit
-    }
-  }
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setAttempted(true)
@@ -243,6 +232,10 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <OrgSummary org={org} />
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-medium">{start.revision ? 'Resubmission' : 'New submission'}</p><Button variant="ghost" type="button" disabled={submitting} title="Discard this draft and return to submission selection" onClick={onStartOver}>Start over</Button></div>
+      {start.revision && <RevisionSummary revision={start.revision} />}
+      {rosterChanged && <Notice variant="warning">The roster has changed since this submission. Review the Players depicted field and select the players in your revised artwork.</Notice>}
+      {errorFor('revisionOf') && <div role="alert" data-invalid className="rounded-xl border border-destructive/30 bg-card p-4 text-sm text-destructive">{errorFor('revisionOf')} Choose Start over to select another previous submission.</div>}
 
       <FormSection number={1} title="Media">
         <Field label="Media type" required error={errorFor('mediaType')} help="No PSD, AI or working files.">
@@ -529,7 +522,7 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
           <MultiCombobox
             id="players"
             options={rosterOptions}
-            value={input.playerIds}
+            value={candidate.playerIds}
             onChange={(ids) => set('playerIds', ids)}
             placeholder="Pick one or more players"
             searchPlaceholder="Search by name…"
@@ -539,25 +532,6 @@ function SubmissionForm({ onSubmitted }: { onSubmitted: (result: SubmissionResul
           />
         </Field>
 
-        <Field
-          label="Revision of prior ID (optional)"
-          htmlFor="revisionOf"
-          help="If the USLPA asked for changes, enter the earlier submission's ID."
-          error={errorFor('revisionOf')}
-        >
-          <Input
-            id="revisionOf"
-            value={input.revisionOf}
-            placeholder="e.g. LOU-2026-033"
-            className="max-w-xs"
-            onChange={(e) => set('revisionOf', e.target.value)}
-            onBlur={() => {
-              touch('revisionOf')
-              void checkRevision()
-            }}
-            aria-invalid={!!errorFor('revisionOf')}
-          />
-        </Field>
       </FormSection>
 
       <FormSection

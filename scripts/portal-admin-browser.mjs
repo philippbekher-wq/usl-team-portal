@@ -1,3 +1,4 @@
+import { beginNewSubmission } from './approvals/browser-start.mjs'
 // All Supabase traffic is synthetic. This exercises the administrator UI without
 // creating accounts, sending email, or changing the live database.
 import assert from 'node:assert/strict'
@@ -153,7 +154,7 @@ try {
         await tab.waitFor()
         await tab.click()
         await page.getByRole('link', { name: 'New submission', exact: true }).click()
-        await page.getByRole('button', { name: 'Submit for approval', exact: true }).waitFor()
+        await beginNewSubmission(page)
         await page.locator('aside h2').filter({ hasText: 'DC Power' }).waitFor()
         assert.ok(!page.url().includes(b), 'A compensation preview leaked into the approvals route')
       }
