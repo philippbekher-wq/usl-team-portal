@@ -8,25 +8,43 @@ const id = '60203c26-8963-4fa7-ace7-bfc4c5a8d825'
 
 // Stateful storage fake: filters are evaluated before an atomic update, as in PostgREST.
 function database() {
-  const rows: Record<string, string | null> = { confirmation_email_sent_at: null, staff_notification_sent_at: null }
+  const rows: Record<string, string | null> = {
+    confirmation_email_sent_at: null, staff_notification_sent_at: null, staff_notification_skipped_at: null,
+  }
   const members = [
-    { user_id: 'admin', is_active: true, email: 'ADMIN@example.com' },
-    { user_id: 'reviewer', is_active: true, email: 'reviewer@example.com' },
-    { user_id: 'removed', is_active: false, email: 'removed@example.com' },
+    { user_id: 'admin', is_active: true, staff_notifications_muted: false, email: 'ADMIN@example.com' },
+    { user_id: 'reviewer', is_active: true, staff_notifications_muted: false, email: 'reviewer@example.com' },
+    { user_id: 'removed', is_active: false, staff_notifications_muted: false, email: 'removed@example.com' },
+    { user_id: 'muted', is_active: true, staff_notifications_muted: true, email: 'muted@example.com' },
   ]
   const requested: string[] = []
   const client = {
     from(table: string) {
       if (table === 'approvals_review_staff') return {
-        select() { return {
-          eq(column: string, value: boolean) {
-            assert.equal(column, 'is_active')
-            return Promise.resolve({ data: members.filter((m) => m.is_active === value), error: null })
-          },
-        } },
+        select() {
+          let matches = members
+          const query = {
+            eq(column: 'is_active' | 'staff_notifications_muted', value: boolean) {
+              matches = matches.filter((m) => m[column] === value)
+              return query
+            },
+            then(resolve: (result: unknown) => unknown) {
+              return Promise.resolve({ data: matches, error: null }).then(resolve)
+            },
+          }
+          return query
+        },
       }
       assert.ok(['approvals_submissions', 'approvals_year_end_batches'].includes(table))
       return {
+        select(column: string) {
+          assert.equal(column, 'staff_notification_sent_at')
+          return { eq: (key: string, value: string) => {
+            assert.equal(key, 'id')
+            assert.equal(value, id)
+            return { single: async () => ({ data: rows, error: null }) }
+          } }
+        },
         update(values: Record<string, string | null>) {
           const filters: [string, unknown][] = []
           const query = {
@@ -69,7 +87,7 @@ test('notifications follow active review memberships and have independent delive
     return new Response('{}', { status })
   })
 
-  await t.test('only active review members receive notifications', async () => {
+  await t.test('only active unmuted review members receive notifications', async () => {
     const db = database()
     // Supabase uses a fluent generic client; the fake implements the calls exercised here.
     assert.deepEqual(await staffRecipients(db.client as never), ['admin@example.com', 'reviewer@example.com'])
@@ -112,6 +130,40 @@ test('notifications follow active review memberships and have independent delive
     db.members[2].is_active = true
     assert.equal(await notifyStaff(db.client as never, 'approvals_submissions', id, message), true)
     assert.deepEqual(deliveries.pop()?.to, ['reviewer@example.com', 'removed@example.com'])
+  })
+
+  for (const table of ['approvals_submissions', 'approvals_year_end_batches'] as const) {
+    await t.test(`all staff muted skips the ${table} staff copy permanently and preserves the primary receipt`, async () => {
+      const db = database()
+      db.members.forEach(member => { member.staff_notifications_muted = true })
+      assert.equal(await sendOnce(db.client as never, table, id, 'muted@example.com', message), true)
+      assert.equal(await notifyStaff(db.client as never, table, id, message), false)
+      assert.equal(db.rows.staff_notification_sent_at, null)
+      assert.ok(db.rows.staff_notification_skipped_at)
+      db.members[1].staff_notifications_muted = false
+      assert.equal(await notifyStaff(db.client as never, table, id, message), false)
+      assert.deepEqual(deliveries.splice(0).map(d => d.to), [['muted@example.com']])
+    })
+  }
+
+  await t.test('a delivered notice keeps its sent status if everyone mutes before replay', async () => {
+    const db = database()
+    assert.equal(await notifyStaff(db.client as never, 'approvals_submissions', id, message), true)
+    db.members.forEach(member => { member.staff_notifications_muted = true })
+    assert.equal(await notifyStaff(db.client as never, 'approvals_submissions', id, message), true)
+    assert.equal(db.rows.staff_notification_skipped_at, null)
+    assert.equal(deliveries.splice(0).length, 1)
+  })
+
+  await t.test('an unavailable preference lookup can retry without marking the notice skipped', async () => {
+    const db = database()
+    const original = db.client.from
+    db.client.from = (() => { throw new Error('staff lookup unavailable') }) as typeof original
+    assert.equal(await notifyStaff(db.client as never, 'approvals_submissions', id, message), false)
+    assert.equal(db.rows.staff_notification_skipped_at, null)
+    db.client.from = original
+    assert.equal(await notifyStaff(db.client as never, 'approvals_submissions', id, message), true)
+    assert.deepEqual(deliveries.splice(0).map(d => d.to), [['admin@example.com', 'reviewer@example.com']])
   })
 
   await t.test('no staff or failed staff lookup never falls back to the developer inbox', async () => {

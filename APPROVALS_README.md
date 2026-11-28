@@ -17,7 +17,7 @@ The feature is flag-gated and isolated so it can be removed cleanly. All new cod
 - **Resubmissions:** the selected request's editable answers are copied, with USLPA Feedback shown above the form. The prior ID is linked automatically; there is no manual ID field in section 4. Original files and share links remain in the previous submission; the user adds revised artwork to the new version. Existing `?revision=CODE` email/dashboard links preselect the matching team request. Unavailable material types and players who are inactive or no longer on the team's roster require fresh choices. Players remain required for templates. Received time, deadline, status and submitter identity are newly calculated by the existing intake path. The original record is preserved.
 - **Templates:** the template question applies to Graphic only. Video and Product mockup submissions ignore a stale template flag and allow multiple sponsors. Videos retain their ordinary already-used answer unless product/giveaway rules apply. The canonical intake RPC enforces the same graphic-only rule for track and deadline calculation.
 - **Product mockups:** always pre-approval with a five-day response deadline, including when the product/giveaway answer is Neither or the club is Streamlined. The form displays No for already used and disables that question; the Edge Function and intake RPC discard any stale Yes value.
-- **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers from the shared review portal's `approvals_review_staff` list receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. Deactivated staff receive no new intake notifications. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
+- **Emails:** the submitting team receives its own receipt, without a generic team portal link. Active admins and reviewers who have staff notifications enabled receive a separate new-submission notification, with a direct `/submissions/{uuid}` review link. Year-end notifications link to the review portal's batch queue. If no staff recipient is eligible, the submission or batch records a skipped notice. Turning staff notifications back on applies to future submissions. No personal developer inbox is hardcoded or BCC'd. Team receipts and staff notifications have independent delivery claims and provider idempotency keys.
 
 ## Team submissions dashboard
 
@@ -48,7 +48,7 @@ API routes: `GET /approvals/dashboard`, `GET /approvals/submissions/{uuid}` and 
 
 The function also uses the existing `AIRTABLE_TOKEN` and `AIRTABLE_BASE_ID` secrets to refresh the player mirror.
 
-`APPROVALS_NOTIFICATION_EMAIL` is obsolete and no longer read. Staff recipients come from active review memberships and the corresponding Auth account emails. The separate review portal's decision/reminder test routing is not changed by team intake notifications.
+`APPROVALS_NOTIFICATION_EMAIL` is obsolete and no longer read. Staff recipients come from active, unmuted review memberships and the corresponding Auth account emails. The separate review portal's decision/reminder test routing is not changed by team intake notifications.
 
 ## Schema and migrations
 
